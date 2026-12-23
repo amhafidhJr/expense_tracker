@@ -8,9 +8,10 @@ import '../pdf_report.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'payees.dart';
 import 'sources.dart';
 
-enum _View { charts, table, sources }
+enum _View { charts, table, sources, payees }
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -110,6 +111,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   (_View.charts, 'Charts'),
                   (_View.table, 'Table'),
                   (_View.sources, 'Money from'),
+                  (_View.payees, 'Paid to'),
                 ])
                   ButtonSegment(
                     value: view,
@@ -130,12 +132,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
               children: [
                 if (_view == _View.sources)
                   ..._sources(store, month)
+                else if (_view == _View.payees)
+                  PayeeList(month: month)
                 else if (report.entries.isEmpty)
                   const EmptyNote('No records this month')
                 else if (_view == _View.table)
-                  ..._tables(report)
+                  ..._tables(report, store.compare(month))
                 else
-                  ..._charts(report),
+                  ..._charts(report, store.compare(month)),
               ],
             ),
           ),
@@ -186,7 +190,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ];
   }
 
-  List<Widget> _charts(MonthReport r) {
+  List<Widget> _charts(MonthReport r, List<MonthReport> months) {
     final top = math.max(1, math.max(r.received, r.spent));
     final biggest = r.byCategory.isEmpty ? 1 : r.byCategory.first.$2;
     return [
@@ -204,6 +208,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           dark: true,
         ),
       ]),
+      if (months.length > 1) ...[
+        const SectionTitle('Month by month'),
+        _card([_Months(months)]),
+      ],
       if (r.byCategory.isNotEmpty) ...[
         const SectionTitle('Spent by category'),
         _card([
@@ -227,7 +235,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
     child: Column(children: children),
   );
 
-  List<Widget> _tables(MonthReport r) => [
+  List<Widget> _tables(MonthReport r, List<MonthReport> months) => [
+    if (months.length > 1) ...[
+      const SectionTitle('Month by month'),
+      _ReportTable(
+        widths: const [34, 33, 33],
+        right: const {1, 2},
+        head: const ['Month', 'Received', 'Spent'],
+        rows: [
+          for (final m in months)
+            [shortMonth(m.month), money(m.received), money(m.spent)],
+        ],
+        foot: [
+          'Total',
+          money(months.fold(0, (sum, m) => sum + m.received)),
+          money(months.fold(0, (sum, m) => sum + m.spent)),
+        ],
+      ),
+    ],
     if (r.byCategory.isNotEmpty) ...[
       const SectionTitle('Spent'),
       _ReportTable(
@@ -322,6 +347,94 @@ class _BarRow extends StatelessWidget {
           ),
       ],
     ),
+  );
+}
+
+/// Kilichoingia na kilichotumika, mwezi kwa mwezi.
+class _Months extends StatelessWidget {
+  const _Months(this.months);
+  final List<MonthReport> months;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = months.fold(
+      1,
+      (m, r) => math.max(m, math.max(r.received, r.spent)),
+    );
+    return Column(
+      children: [
+        Row(
+          children: [
+            _key(yellow, 'Received'),
+            const SizedBox(width: 16),
+            _key(black, 'Spent'),
+          ],
+        ),
+        for (final m in months)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    shortMonth(m.month).substring(0, 3),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _bar(m.received / top, m.received, yellow),
+                      const SizedBox(height: 3),
+                      _bar(m.spent / top, m.spent, black),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _key(Color color, String text) => Row(
+    children: [
+      Container(
+        width: 11,
+        height: 11,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Text(text, style: const TextStyle(fontSize: 12, color: grey)),
+    ],
+  );
+
+  Widget _bar(double value, int cents, Color color) => Row(
+    children: [
+      Expanded(
+        child: GrowBar(value: value, color: color, height: 12),
+      ),
+      const SizedBox(width: 8),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 72),
+        child: Text(
+          money(cents),
+          textAlign: TextAlign.right,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            fontFeatures: figures,
+          ),
+        ),
+      ),
+    ],
   );
 }
 

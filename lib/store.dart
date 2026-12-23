@@ -72,6 +72,15 @@ class SourceReport {
   int get count => entries.length + loans.length;
 }
 
+/// Malipo yote kwa mtu au bili moja.
+class PayeeReport {
+  PayeeReport(this.name, this.entries);
+  final String name;
+  final List<Entry> entries;
+
+  int get total => entries.fold(0, (sum, e) => sum + e.total);
+}
+
 class Store extends ChangeNotifier {
   Store({this.dir, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -164,6 +173,42 @@ class Store extends ChangeNotifier {
         .toList(),
     categories(income: false),
   );
+
+  String payeeOf(Entry e) =>
+      e.name.isEmpty ? category(e.categoryId, income: false).name : e.name;
+
+  /// [month] null = muda wote.
+  List<PayeeReport> payees({DateTime? month, String? categoryId}) {
+    final found = <String, PayeeReport>{};
+    for (final e in _entries) {
+      if (e.income) continue;
+      if (month != null && monthOf(e.date) != month) continue;
+      if (categoryId != null && e.categoryId != categoryId) continue;
+      final name = payeeOf(e);
+      found
+          .putIfAbsent(name.toLowerCase(), () => PayeeReport(name, []))
+          .entries
+          .add(e);
+    }
+    return found.values.toList()..sort((a, b) => b.total.compareTo(a.total));
+  }
+
+  PayeeReport payee(String name, {DateTime? month, String? categoryId}) =>
+      payees(month: month, categoryId: categoryId).firstWhere(
+        (p) => p.name.toLowerCase() == name.toLowerCase(),
+        orElse: () => PayeeReport(name, []),
+      );
+
+  /// Miezi sita mpaka [month], bila miezi ya kabla ya kuanza kutumia app.
+  List<MonthReport> compare(DateTime month) {
+    if (_entries.isEmpty) return const [];
+    final first = monthOf(_entries.last.date);
+    return [
+      for (var i = 0; i < 6; i++)
+        if (!DateTime(month.year, month.month - i).isBefore(first))
+          report(DateTime(month.year, month.month - i)),
+    ];
+  }
 
   List<DateTime> get months {
     final all = {monthOf(now), for (final e in _entries) monthOf(e.date)};

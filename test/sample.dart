@@ -123,3 +123,22 @@ final sampleToPay = [
     due: DateTime(2026, 12, 20),
   ),
 ];
+
+Entry _old(int month, String name, String category, int shillings) => Entry(
+  id: 'o$month$name',
+  income: category == 'salary',
+  amount: shillings * 100,
+  name: name,
+  categoryId: category,
+  date: DateTime(2026, month, 3, 9),
+  source: category == 'salary' ? null : 'TRA',
+);
+
+final olderEntries = [
+  _old(11, 'TRA', 'salary', 1200000),
+  _old(11, 'House rent', 'rent', 300000),
+  _old(11, 'Mama', 'family', 150000),
+  _old(10, 'TRA', 'salary', 1150000),
+  _old(10, 'House rent', 'rent', 300000),
+  _old(10, 'Fuel', 'transport', 90000),
+];

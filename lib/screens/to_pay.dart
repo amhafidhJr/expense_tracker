@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../sms_parser.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -150,7 +152,7 @@ class _ToPayRowState extends State<_ToPayRow> {
     final item = widget.item;
     final store = StoreScope.read(context);
     setState(() => _ticked = true);
-    final paid = await showDialog<(int, String, String?)>(
+    final paid = await showDialog<_Paid>(
       context: context,
       builder: (_) => _PaidDialog(item),
     );
@@ -159,28 +161,33 @@ class _ToPayRowState extends State<_ToPayRow> {
       setState(() => _ticked = false);
       return;
     }
-    final (amount, method, source) = paid;
     // Safu hii inaweza kuondoka baada ya kuhifadhi
     final page = Navigator.of(context).context;
+    final sms = paid.sms;
     final entry = Entry(
       id: store.newId(),
       income: false,
-      amount: amount,
+      amount: paid.amount,
+      fee: sms?.fee ?? 0,
       name: item.name,
       categoryId: item.categoryId,
-      method: method,
-      date: store.now,
-      note: item.note,
-      source: source,
+      method: paid.method,
+      date: sms?.date ?? store.now,
+      note: [
+        item.note,
+        if (sms != null) ...[sms.name, sms.account],
+      ].where((s) => s.isNotEmpty).join(', '),
+      ref: sms?.ref,
+      source: paid.source,
     );
     final ok = await trySave(context, store.payItem(item, entry));
     if (mounted) setState(() => _ticked = false);
     if (!ok || !page.mounted) return;
-    final next = item.monthly ? item.nextMonth(store.now).due : null;
+    final next = item.monthly ? item.nextMonth(entry.date).due : null;
     await showSuccess(
       page,
       'Expense saved',
-      '${item.name}, TSh ${money(amount)}'
+      '${item.name}, TSh ${money(entry.total)}'
           '${next == null ? '' : '\nNext: ${fullDay(next)}'}',
     );
   }
@@ -301,6 +308,15 @@ class _ToPayRowState extends State<_ToPayRow> {
   );
 }
 
+/// Majibu ya "Did you pay?".
+class _Paid {
+  const _Paid(this.amount, this.method, this.source, this.sms);
+  final int amount;
+  final String method;
+  final String? source;
+  final ParsedSms? sms;
+}
+
 class _PaidDialog extends StatefulWidget {
   const _PaidDialog(this.item);
   final ToPay item;
@@ -313,28 +329,77 @@ class _PaidDialogState extends State<_PaidDialog> {
   late final _amount = TextEditingController(
     text: widget.item.amount == 0 ? '' : money(widget.item.amount),
   );
+  final _text = TextEditingController();
   String _method = payMethods.first;
   String? _source;
+  ParsedSms? _found;
+  String? _problem;
   bool _missing = false;
   bool _noSource = false;
+
+  bool get _cash => _method == payMethods.first;
+
+  // Ukirudi kwenye cash, SMS haihesabiwi
+  ParsedSms? get _sms => _cash ? null : _found;
 
   @override
   void dispose() {
     _amount.dispose();
+    _text.dispose();
     super.dispose();
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      setState(() => _problem = 'Copy the SMS first, then press Paste');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    _text.text = text;
+    _read(text);
+  }
+
+  void _read(String text) {
+    final list = parseSms(text);
+    final sms = list.length == 1 ? list.single : null;
+    String? problem;
+    if (text.trim().isEmpty) {
+      problem = null;
+    } else if (list.isEmpty) {
+      problem = 'No amount found in this SMS';
+    } else if (sms == null) {
+      problem = 'Paste the SMS of one payment only';
+    } else if (sms.income) {
+      problem = 'This SMS is for money you received';
+    } else if (StoreScope.read(context).isRefUsed(sms.ref)) {
+      problem = 'This SMS is already saved';
+    }
+    setState(() {
+      _problem = problem;
+      _found = problem == null ? sms : null;
+      if (_found != null) {
+        _amount.text = money(_found!.amount);
+        _missing = false;
+      }
+    });
   }
 
   void _paid() {
     final cents = parseMoney(_amount.text) ?? 0;
     final noSource = sourceMissing(StoreScope.read(context), _source);
-    if (cents == 0 || noSource) {
+    final badSms = !_cash && _problem != null && _text.text.trim().isNotEmpty;
+    if (cents == 0 || noSource || badSms) {
+      HapticFeedback.mediumImpact();
       setState(() {
         _missing = cents == 0;
         _noSource = noSource;
       });
       return;
     }
-    Navigator.pop(context, (cents, _method, sourceToSave(_source)));
+    Navigator.pop(context, _Paid(cents, _method, sourceToSave(_source), _sms));
   }
 
   @override
@@ -347,10 +412,25 @@ class _PaidDialogState extends State<_PaidDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          MethodPicker(
+            label: 'Paid by',
+            selected: _method,
+            onPick: (m) => setState(() => _method = m),
+          ),
+          AnimatedSize(
+            duration: motion(context, 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _cash
+                ? const SizedBox(width: double.infinity)
+                : _smsPart(context),
+          ),
+          const SizedBox(height: 10),
           LabeledField(
             label: _missing ? 'Write the amount you paid' : 'Amount paid',
             child: TextField(
               controller: _amount,
+              readOnly: _sms != null,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -372,12 +452,6 @@ class _PaidDialogState extends State<_PaidDialog> {
               _noSource = false;
             }),
           ),
-          const SizedBox(height: 12),
-          MethodPicker(
-            label: 'Paid by',
-            selected: _method,
-            onPick: (m) => setState(() => _method = m),
-          ),
         ],
       ),
     ),
@@ -389,4 +463,65 @@ class _PaidDialogState extends State<_PaidDialog> {
       FilledButton(onPressed: _paid, child: const Text('Yes, paid')),
     ],
   );
+
+  Widget _smsPart(BuildContext context) {
+    final sms = _sms;
+    final fee = sms?.fee ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LabeledField(
+            label: 'Payment SMS',
+            child: TextField(
+              controller: _text,
+              minLines: 2,
+              maxLines: sms == null ? 3 : 2,
+              onChanged: _read,
+              style: const TextStyle(fontSize: 13, height: 1.4),
+              decoration: InputDecoration(
+                suffixIcon: IconButton(
+                  tooltip: 'Paste SMS',
+                  onPressed: _paste,
+                  icon: const Icon(Icons.content_paste, size: 18),
+                ),
+              ),
+            ),
+          ),
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _problem!,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if (sms != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: lightYellow,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                [
+                  if (sms.name.isNotEmpty) 'Paid to ${sms.name}',
+                  if (sms.date != null)
+                    '${fullDay(sms.date!)}, ${clockTime(sms.date!)}',
+                  if (fee > 0) 'Fee ${money(fee)}',
+                  if (sms.ref != null) 'Ref ${sms.ref}',
+                ].join('\n'),
+                style: const TextStyle(fontSize: 13, height: 1.45),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
