@@ -18,6 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.35.7
@@ -42,7 +43,12 @@ jobs:
           else
             PIN="--dart-define=APP_PIN=2468"
           fi
-          flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} "$PIN"
+          # Seva za kupakua zikikataa, subiri ujaribu tena
+          for try in 1 2 3; do
+            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} "$PIN" && exit 0
+            sleep $((try * 60))
+          done
+          exit 1
       - name: Release
         if: github.event.repository.private && hashFiles('private/pin.json', 'private/app-key.jks') != ''
         env:
