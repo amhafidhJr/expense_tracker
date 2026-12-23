@@ -20,9 +20,7 @@ class EntryFormScreen extends StatefulWidget {
 
 class _EntryFormScreenState extends State<EntryFormScreen> {
   late final Entry? _old = widget.entry;
-  late final _amount = TextEditingController(
-    text: _amountText(widget.entry),
-  );
+  late final _amount = TextEditingController(text: _amountText(widget.entry));
   late final _name = TextEditingController(text: _old?.name ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _category = _old?.categoryId;
@@ -92,10 +90,16 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
-    _saving = false;
-    if (!ok) return;
-    showSaved(context);
-    Navigator.pop(context);
+    if (!ok) {
+      _saving = false;
+      return;
+    }
+    await showSuccess(
+      context,
+      widget.income ? 'Income saved' : 'Expense saved',
+      'TSh ${money(entry.total)}, ${fullDay(entry.date)}',
+    );
+    if (mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
@@ -110,7 +114,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     );
     if (!yes || !mounted) return;
     final ok = await trySave(context, store.delete(old.id));
-    if (ok && mounted) Navigator.pop(context);
+    if (!ok || !mounted) return;
+    await showSuccess(context, 'Record deleted');
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -141,14 +147,14 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               children: [
                 if (fee > 0) ...[
                   Text(
                     'Fee ${money(fee)}, total ${money(_cents + fee)}',
                     style: const TextStyle(fontSize: 15),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                 ],
                 FadeIn(
                   child: LabeledField(
@@ -160,7 +166,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 FadeIn(
                   index: 1,
                   child: CategoryPicker(
@@ -171,7 +177,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     onPick: (id) => setState(() => _category = id),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 FadeIn(
                   index: 2,
                   child: LabeledField(
@@ -179,26 +185,27 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     child: OutlinedButton(
                       onPressed: _pickDate,
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        minimumSize: const Size.fromHeight(48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        backgroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                         textStyle: const TextStyle(
                           fontFamily: 'Roboto',
-                          fontSize: 16,
+                          fontSize: 15,
                         ),
                       ),
                       child: Row(
                         children: [
                           Expanded(child: Text(fullDay(_date))),
-                          const Icon(Icons.calendar_today_outlined, size: 22),
+                          const Icon(Icons.calendar_today_outlined, size: 18),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 FadeIn(
                   index: 3,
                   child: LabeledField(
@@ -215,12 +222,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: PressScale(
                 child: FilledButton(
                   onPressed: _save,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
+                    minimumSize: const Size.fromHeight(48),
                   ),
                   child: Text(widget.income ? 'Save income' : 'Save expense'),
                 ),
@@ -235,7 +242,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   Widget _amountField() {
     final missing = _tried && _cents == 0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 22),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -253,16 +260,17 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             inputFormatters: [MoneyInput()],
             onChanged: (_) => setState(() {}),
             style: const TextStyle(
-              fontSize: 42,
+              fontSize: 34,
               height: 1.2,
               fontWeight: FontWeight.w900,
               fontFeatures: figures,
             ),
             decoration: const InputDecoration(
+              filled: false,
               prefixText: 'TSh ',
               prefixStyle: TextStyle(
                 fontFamily: 'Roboto',
-                fontSize: 20,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: black,
               ),
@@ -270,10 +278,10 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
               hintText: '0',
               contentPadding: EdgeInsets.symmetric(vertical: 4),
               enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: black, width: 2),
+                borderSide: BorderSide(color: black, width: 1.5),
               ),
               focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: black, width: 3),
+                borderSide: BorderSide(color: black, width: 2.5),
               ),
             ),
           ),

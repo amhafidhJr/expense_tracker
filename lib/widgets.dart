@@ -67,7 +67,10 @@ class FadeIn extends StatelessWidget {
       child: child,
       builder: (_, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 16 * (1 - t)),
+          child: child,
+        ),
       ),
     );
   }
@@ -167,10 +170,7 @@ class _LogoPainter extends CustomPainter {
     final k = Paint()..color = black;
     final w = Paint()..color = Colors.white;
     RRect box(double l, double t, double wd, double h, double r) =>
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(l, t, wd, h),
-          Radius.circular(r),
-        );
+        RRect.fromRectAndRadius(Rect.fromLTWH(l, t, wd, h), Radius.circular(r));
     canvas.drawRRect(box(0, 0, 512, 512, 116), y);
     final receipt = Path()
       ..moveTo(168, 104)
@@ -204,15 +204,23 @@ class YellowTop extends StatelessWidget {
     value: SystemUiOverlayStyle.dark.copyWith(
       statusBarColor: Colors.transparent,
     ),
-    child: ColoredBox(
-      color: lightYellow,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: lightYellow,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+      ),
       child: SafeArea(bottom: false, child: child),
     ),
   );
 }
 
 class TopBar extends StatelessWidget {
-  const TopBar(this.title, {super.key, this.back = false, this.actions = const []});
+  const TopBar(
+    this.title, {
+    super.key,
+    this.back = false,
+    this.actions = const [],
+  });
 
   final String title;
   final bool back;
@@ -220,9 +228,9 @@ class TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 64,
+    height: 54,
     child: Padding(
-      padding: EdgeInsets.only(left: back ? 4 : 20, right: 8),
+      padding: EdgeInsets.only(left: back ? 4 : 16, right: 6),
       child: Row(
         children: [
           if (back)
@@ -240,7 +248,7 @@ class TopBar extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 19,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -260,16 +268,68 @@ class RoundIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CircleAvatar(
-    radius: 21,
+    radius: 17,
     backgroundColor: dark ? black : lightYellow,
-    child: Icon(icon, size: 22, color: dark ? yellow : black),
+    child: Icon(icon, size: 17, color: dark ? yellow : black),
+  );
+}
+
+/// Kadi nyeupe yenye mpaka mwembamba.
+class AppCard extends StatelessWidget {
+  const AppCard({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: SizedBox(
+      width: double.infinity,
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+    ),
+  );
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
   );
 }
 
 class EntryTile extends StatelessWidget {
-  const EntryTile(this.entry, {super.key, this.onTap});
+  const EntryTile(
+    this.entry, {
+    super.key,
+    this.onTap,
+    this.showDate = true,
+    this.last = false,
+  });
+
   final Entry entry;
   final VoidCallback? onTap;
+  final bool showDate;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
@@ -280,15 +340,16 @@ class EntryTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 62),
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: line)),
+        constraints: const BoxConstraints(minHeight: 54),
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: line)),
         ),
         child: Row(
           children: [
             RoundIcon(iconFor(category.icon), dark: entry.income),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,15 +359,16 @@ class EntryTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   Text(
-                    '$day · ${category.name} · ${entry.method}',
+                    '${showDate ? '$day · ' : ''}'
+                    '${category.name} · ${entry.method}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: grey),
+                    style: const TextStyle(fontSize: 12, color: grey),
                   ),
                 ],
               ),
@@ -315,7 +377,7 @@ class EntryTile extends StatelessWidget {
             Text(
               '${entry.income ? '+' : '−'} ${money(entry.total)}',
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
                 fontFeatures: figures,
               ),
@@ -334,12 +396,12 @@ class EmptyNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FadeIn(
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
+      padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
         children: [
           const RoundIcon(Icons.receipt_long_outlined),
           const SizedBox(height: 12),
-          Text(text, style: const TextStyle(fontSize: 15, color: grey)),
+          Text(text, style: const TextStyle(fontSize: 14, color: grey)),
         ],
       ),
     ),
@@ -378,15 +440,15 @@ class CategoryPicker extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Wrap(
-        spacing: 8,
-        runSpacing: 4,
+        spacing: 6,
+        runSpacing: 0,
         children: [
           for (final c in categories)
             ChoiceChip(
               label: Text(c.name),
               avatar: c.id == selected
                   ? null
-                  : Icon(iconFor(c.icon), size: 18, color: black),
+                  : Icon(iconFor(c.icon), size: 16, color: black),
               selected: c.id == selected,
               onSelected: (_) => onPick(c.id),
             ),
@@ -419,83 +481,124 @@ class LabeledField extends StatelessWidget {
   );
 }
 
-/// Alama ya tiki inaonekana kidogo baada ya kuhifadhi.
-void showSaved(BuildContext context) {
-  HapticFeedback.lightImpact();
-  final overlay = Overlay.of(context, rootOverlay: true);
-  late final OverlayEntry item;
-  item = OverlayEntry(builder: (_) => _SavedMark(onDone: () => item.remove()));
-  overlay.insert(item);
-}
+/// Kadi ya katikati kwa ujumbe na maswali yote.
+class ModalCard extends StatelessWidget {
+  const ModalCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.text,
+    this.extra,
+    required this.actions,
+  });
 
-class _SavedMark extends StatefulWidget {
-  const _SavedMark({required this.onDone});
-  final VoidCallback onDone;
-
-  @override
-  State<_SavedMark> createState() => _SavedMarkState();
-}
-
-class _SavedMarkState extends State<_SavedMark>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  );
+  /// null inaonyesha tiki inayojichora.
+  final IconData? icon;
+  final String title;
+  final String? text;
+  final Widget? extra;
+  final List<Widget> actions;
 
   @override
-  void initState() {
-    super.initState();
-    _c.forward().whenComplete(() {
-      if (mounted) widget.onDone();
-    });
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pop = CurvedAnimation(
-      parent: _c,
-      curve: const Interval(0, .35, curve: Curves.easeOutBack),
-    );
-    final draw = CurvedAnimation(
-      parent: _c,
-      curve: const Interval(.2, .55, curve: Curves.easeOut),
-    );
-    final out = CurvedAnimation(parent: _c, curve: const Interval(.8, 1));
-    return IgnorePointer(
-      child: Center(
-        child: Semantics(
-          liveRegion: true,
-          label: 'Saved',
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (_, _) => Opacity(
-              opacity: 1 - out.value,
-              child: Transform.scale(
-                scale: pop.value,
-                child: Container(
-                  width: 112,
-                  height: 112,
-                  decoration: const BoxDecoration(
-                    color: black,
-                    shape: BoxShape.circle,
-                  ),
-                  child: CustomPaint(painter: _TickPainter(draw.value)),
-                ),
-              ),
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Colors.white,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _badge(context),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
-          ),
+            if (text != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                text!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, height: 1.4, color: grey),
+              ),
+            ],
+            if (extra != null) ...[const SizedBox(height: 8), extra!],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                for (final (i, a) in actions.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: a),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _badge(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: motion(context, 620),
+    builder: (_, t, _) => Transform.scale(
+      scale:
+          .6 +
+          .4 * Curves.easeOutBack.transform((t / .6).clamp(0, 1).toDouble()),
+      child: Container(
+        width: 60,
+        height: 60,
+        decoration: BoxDecoration(
+          color: icon == null ? yellow : lightYellow,
+          shape: BoxShape.circle,
+        ),
+        child: icon == null
+            ? CustomPaint(
+                painter: _TickPainter(((t - .3) / .7).clamp(0, 1).toDouble()),
+              )
+            : Icon(icon, size: 26, color: black),
+      ),
+    ),
+  );
 }
+
+Future<void> showSuccess(BuildContext context, String title, [String? text]) {
+  HapticFeedback.lightImpact();
+  return showDialog<void>(
+    context: context,
+    builder: (context) => ModalCard(
+      icon: null,
+      title: title,
+      text: text,
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> showAlert(BuildContext context, String title, [String? text]) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => ModalCard(
+        icon: Icons.priority_high_rounded,
+        title: title,
+        text: text,
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
 
 class _TickPainter extends CustomPainter {
   _TickPainter(this.t);
@@ -511,9 +614,9 @@ class _TickPainter extends CustomPainter {
     canvas.drawPath(
       metric.extractPath(0, metric.length * t),
       Paint()
-        ..color = yellow
+        ..color = black
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 9
+        ..strokeWidth = 5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -523,38 +626,26 @@ class _TickPainter extends CustomPainter {
   bool shouldRepaint(_TickPainter old) => old.t != t;
 }
 
-void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(text),
-        action: action,
-        duration: const Duration(seconds: 4),
-      ),
-    );
-}
-
 Future<bool> confirm(
   BuildContext context, {
   required String title,
   required String text,
   required String action,
+  IconData icon = Icons.delete_outline,
 }) async {
   final yes = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(text),
+    builder: (context) => ModalCard(
+      icon: icon,
+      title: title,
+      text: text,
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.pop(context, false),
-          style: TextButton.styleFrom(foregroundColor: black),
           child: const Text('Cancel'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 46)),
           child: Text(action),
         ),
       ],
@@ -570,7 +661,7 @@ Future<bool> trySave(BuildContext context, Future<void> work) async {
     return true;
   } catch (_) {
     if (context.mounted) {
-      showMessage(context, 'Could not save. Check your phone storage.');
+      await showAlert(context, 'Not saved', 'Check your phone storage.');
     }
     return false;
   }

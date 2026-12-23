@@ -23,9 +23,6 @@ class MyExpensesApp extends StatefulWidget {
 
 class _MyExpensesAppState extends State<MyExpensesApp>
     with WidgetsBindingObserver {
-  // Muda wa kwenda kunakili SMS bila kuulizwa PIN tena
-  static const _grace = Duration(minutes: 2);
-
   bool _locked = true;
   bool _opened = false;
   DateTime? _leftAt;
@@ -49,7 +46,8 @@ class _MyExpensesAppState extends State<MyExpensesApp>
     } else if (state == AppLifecycleState.resumed && _leftAt != null) {
       final away = DateTime.now().difference(_leftAt!);
       _leftAt = null;
-      if (!_locked && (away > _grace || away.isNegative)) {
+      final limit = Duration(minutes: widget.store.lockMinutes);
+      if (!_locked && (away >= limit || away.isNegative)) {
         FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _locked = true);
       }

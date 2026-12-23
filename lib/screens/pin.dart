@@ -107,17 +107,17 @@ class _PinScreenState extends State<PinScreen>
         child: LayoutBuilder(
           builder: (context, box) => _withBack(
             SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(32, 44, 32, 28),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [_head(context), _keys()],
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 44, 32, 28),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [_head(context), _keys()],
+                  ),
                 ),
               ),
             ),
-          ),
           ),
         ),
       ),

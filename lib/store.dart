@@ -48,7 +48,8 @@ class MonthReport {
 }
 
 class Store extends ChangeNotifier {
-  Store({this.dir, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  Store({this.dir, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final Directory? dir;
   final DateTime Function() _clock;
@@ -58,6 +59,7 @@ class Store extends ChangeNotifier {
   Future<void> _writing = Future.value();
   int _lastId = 0;
   String _pin = '1212';
+  int _lockMinutes = 2;
 
   static Future<Store> open() async {
     final store = Store(dir: await getApplicationDocumentsDirectory());
@@ -66,7 +68,44 @@ class Store extends ChangeNotifier {
   }
 
   DateTime get now => _clock();
+  int get lockMinutes => _lockMinutes;
+  bool get hasOwnCategories =>
+      _categories.length != defaultCategories.length ||
+      _categories.any((c) => c.id.startsWith('c-'));
   bool isPin(String typed) => typed == _pin;
+
+  Future<void> setLockMinutes(int minutes) async {
+    if (dir != null) {
+      await _lockFile.writeAsString('$minutes', flush: true);
+    }
+    _lockMinutes = minutes;
+    notifyListeners();
+  }
+
+  // PIN inabaki; kila kitu kingine kinafutwa
+  Future<void> deleteAll({required bool backups}) async {
+    _entries = [];
+    _categories = [...defaultCategories];
+    await _changed();
+    final folder = dir;
+    if (folder == null) return;
+    // Nakala za zamani zisibaki na rekodi zilizofutwa
+    for (final name in [
+      'data.previous.json',
+      'data.json.damaged',
+      'data.previous.json.damaged',
+    ]) {
+      final file = File('${folder.path}/$name');
+      if (await file.exists()) await file.delete();
+    }
+    if (backups) {
+      for (final b in _backups) {
+        await b.file.delete();
+      }
+      await _readBackups();
+      notifyListeners();
+    }
+  }
 
   // PIN inakaa kwenye simu tu, haiingii kwenye backup
   Future<void> setPin(String pin) async {
@@ -255,6 +294,7 @@ class Store extends ChangeNotifier {
 
   File get _file => File('${dir!.path}/data.json');
   File get _pinFile => File('${dir!.path}/pin.txt');
+  File get _lockFile => File('${dir!.path}/lock.txt');
   File get _previous => File('${dir!.path}/data.previous.json');
 
   Future<void> load() async {
@@ -263,6 +303,9 @@ class Store extends ChangeNotifier {
     if (await _pinFile.exists()) {
       final saved = await _pinFile.readAsString();
       if (RegExp(r'^\d{4}$').hasMatch(saved)) _pin = saved;
+    }
+    if (await _lockFile.exists()) {
+      _lockMinutes = int.tryParse(await _lockFile.readAsString()) ?? 2;
     }
     for (final file in [_file, _previous]) {
       if (!await file.exists()) continue;

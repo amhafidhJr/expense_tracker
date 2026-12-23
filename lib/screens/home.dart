@@ -4,10 +4,9 @@ import '../format.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'backup.dart';
-import 'change_pin.dart';
 import 'entry_form.dart';
 import 'paste_sms.dart';
+import 'settings.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onSeeAll});
@@ -17,13 +16,13 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final report = store.report(monthOf(store.now));
-    final recent = store.entries.take(5).toList();
+    final recent = store.entries.take(6).toList();
     return Column(
       children: [
         _Balance(report),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             children: [
               Row(
                 children: [
@@ -33,14 +32,14 @@ class HomeScreen extends StatelessWidget {
                     dark: true,
                     onTap: () => openPage(context, const PasteSmsScreen()),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _Action(
                     'Cash',
                     Icons.payments_outlined,
                     onTap: () =>
                         openPage(context, const EntryFormScreen(income: false)),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _Action(
                     'Income',
                     Icons.south_west,
@@ -49,44 +48,42 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Recent',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              const SizedBox(height: 4),
+              SectionTitle(
+                'Recent',
+                trailing: TextButton(
+                  onPressed: onSeeAll,
+                  style: TextButton.styleFrom(
+                    foregroundColor: black,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(48, 36),
                   ),
-                  TextButton(
-                    onPressed: onSeeAll,
-                    style: TextButton.styleFrom(
-                      foregroundColor: black,
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: const Text(
-                      'See all',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-              if (recent.isEmpty) const EmptyNote('No records yet'),
-              for (final (i, e) in recent.indexed)
-                FadeIn(
-                  key: ValueKey(e.id),
-                  index: i,
-                  child: EntryTile(
-                    e,
-                    onTap: () => openPage(
-                      context,
-                      EntryFormScreen(income: e.income, entry: e),
-                    ),
+                  child: const Text(
+                    'See all',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
+              ),
+              AppCard(
+                child: Column(
+                  children: [
+                    if (recent.isEmpty) const EmptyNote('No records yet'),
+                    for (final (i, e) in recent.indexed)
+                      FadeIn(
+                        key: ValueKey(e.id),
+                        index: i,
+                        child: EntryTile(
+                          e,
+                          last: i == recent.length - 1,
+                          onTap: () => openPage(
+                            context,
+                            EntryFormScreen(income: e.income, entry: e),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -107,7 +104,7 @@ class _Balance extends StatelessWidget {
         : r.spent / r.received;
     return YellowTop(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
+        padding: const EdgeInsets.fromLTRB(16, 4, 6, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -117,20 +114,15 @@ class _Balance extends StatelessWidget {
                   child: Text(
                     'Balance, ${monthName(r.month)}',
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Change PIN',
-                  onPressed: () => openPage(context, const ChangePinScreen()),
-                  icon: const Icon(Icons.lock_outline),
-                ),
-                IconButton(
-                  tooltip: 'Backup',
-                  onPressed: () => openPage(context, const BackupScreen()),
-                  icon: const Icon(Icons.backup_outlined),
+                  tooltip: 'Settings',
+                  onPressed: () => openPage(context, const SettingsScreen()),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
               ],
             ),
@@ -143,12 +135,12 @@ class _Balance extends StatelessWidget {
                 children: [
                   const Text(
                     'TSh ',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                   CountUp(
                     r.balance,
                     style: const TextStyle(
-                      fontSize: 46,
+                      fontSize: 38,
                       height: 1.15,
                       letterSpacing: -1,
                       fontWeight: FontWeight.w900,
@@ -157,23 +149,29 @@ class _Balance extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: ColoredBox(
-                color: Colors.white,
-                child: SizedBox(
-                  height: 12,
-                  child: GrowBar(value: used, color: black, height: 12),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: SizedBox(
+                    height: 8,
+                    child: GrowBar(value: used, color: black, height: 8),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _sum('Spent', r.spent, CrossAxisAlignment.start),
-                _sum('Received', r.received, CrossAxisAlignment.end),
-              ],
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Row(
+                children: [
+                  _sum('Spent', r.spent, CrossAxisAlignment.start),
+                  _sum('Received', r.received, CrossAxisAlignment.end),
+                ],
+              ),
             ),
           ],
         ),
@@ -185,10 +183,10 @@ class _Balance extends StatelessWidget {
     child: Column(
       crossAxisAlignment: side,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13)),
+        Text(label, style: const TextStyle(fontSize: 12)),
         CountUp(
           cents,
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ],
     ),
@@ -196,7 +194,12 @@ class _Balance extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action(this.label, this.icon, {required this.onTap, this.dark = false});
+  const _Action(
+    this.label,
+    this.icon, {
+    required this.onTap,
+    this.dark = false,
+  });
 
   final String label;
   final IconData icon;
@@ -211,24 +214,24 @@ class _Action extends StatelessWidget {
         child: Material(
           color: dark ? black : Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: black, width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: dark ? black : line),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
               child: Column(
                 children: [
-                  Icon(icon, color: color),
-                  const SizedBox(height: 8),
+                  Icon(icon, size: 19, color: color),
+                  const SizedBox(height: 5),
                   Text(
                     label,
                     maxLines: 1,
                     style: TextStyle(
                       color: color,
-                      fontSize: 14,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

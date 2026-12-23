@@ -101,7 +101,12 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
   return doc.save();
 }
 
-pw.Widget _tile(String label, int cents, pw.TextStyle bold, {bool dark = false}) {
+pw.Widget _tile(
+  String label,
+  int cents,
+  pw.TextStyle bold, {
+  bool dark = false,
+}) {
   final color = dark ? _yellow : _black;
   return pw.Expanded(
     child: pw.Container(

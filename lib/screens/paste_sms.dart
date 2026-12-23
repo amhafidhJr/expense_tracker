@@ -37,7 +37,11 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     if (!mounted) return;
     final text = data?.text?.trim() ?? '';
     if (text.isEmpty) {
-      showMessage(context, 'Copy the SMS first, then press Paste.');
+      await showAlert(
+        context,
+        'Nothing to paste',
+        'Copy the SMS first, then press Paste.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -56,7 +60,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     final sms = _sms;
     _category = sms == null
         ? null
-        : StoreScope.read(context).lastCategoryFor(sms.name, income: sms.income);
+        : StoreScope.read(
+            context,
+          ).lastCategoryFor(sms.name, income: sms.income);
   }
 
   void _next() {
@@ -95,10 +101,17 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
         );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
+    if (ok) {
+      await showSuccess(
+        context,
+        old != null
+            ? 'Fee added'
+            : (sms.income ? 'Income saved' : 'Expense saved'),
+        'TSh ${money(entry.total)}${sms.name.isEmpty ? '' : ', ${sms.name}'}',
+      );
+    }
     _saving = false;
-    if (!ok) return;
-    showSaved(context);
-    _next();
+    if (ok && mounted) _next();
   }
 
   @override
@@ -115,7 +128,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           const YellowTop(child: TopBar('Paste SMS', back: true)),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: [
                 LabeledField(
                   label: 'Payment SMS',
@@ -124,7 +137,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                     minLines: 4,
                     maxLines: 6,
                     onChanged: _read,
-                    style: const TextStyle(fontSize: 15, height: 1.4),
+                    style: const TextStyle(fontSize: 14, height: 1.4),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -134,19 +147,19 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _paste,
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(64, 48),
+                        minimumSize: const Size(64, 44),
                         textStyle: const TextStyle(
                           fontFamily: 'Roboto',
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      icon: const Icon(Icons.content_paste, size: 20),
+                      icon: const Icon(Icons.content_paste, size: 17),
                       label: const Text('Paste'),
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 AnimatedSwitcher(
                   duration: motion(context, 380),
                   switchInCurve: Curves.easeOutCubic,
@@ -161,7 +174,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                   child: _result(sms, old),
                 ),
                 if (sms != null && old == null) ...[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   CategoryPicker(
                     label: sms.income ? 'Received from' : 'Category',
                     categories: store.categories(income: sms.income),
@@ -176,7 +189,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: _button(sms, old, addFee),
             ),
           ),
@@ -200,14 +213,16 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     }
     return FilledButton(
       onPressed: action,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       child: Text(label),
     );
   }
 
   Widget _result(ParsedSms? sms, Entry? old) {
     if (sms == null) {
-      if (_text.text.trim().isEmpty) return const SizedBox(width: double.infinity);
+      if (_text.text.trim().isEmpty) {
+        return const SizedBox(width: double.infinity);
+      }
       return Column(
         key: const ValueKey('none'),
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +259,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     return Container(
       key: ValueKey('$_at ${sms.ref} ${sms.amount} ${sms.fee} ${old == null}'),
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       decoration: BoxDecoration(
         color: lightYellow,
         borderRadius: BorderRadius.circular(16),
@@ -264,12 +279,12 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
               children: [
                 const Text(
                   'TSh ',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 CountUp(
                   sms.amount + fee,
                   style: const TextStyle(
-                    fontSize: 38,
+                    fontSize: 32,
                     height: 1.25,
                     fontWeight: FontWeight.w900,
                   ),
@@ -299,14 +314,14 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       children: [
         SizedBox(
           width: 88,
-          child: Text(label, style: const TextStyle(fontSize: 15, color: grey)),
+          child: Text(label, style: const TextStyle(fontSize: 14, color: grey)),
         ),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w500,
               fontFeatures: figures,
             ),
