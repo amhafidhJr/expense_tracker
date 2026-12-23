@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [check-screens]
   workflow_dispatch:
 
 permissions:
@@ -26,55 +26,10 @@ jobs:
       # Inaongeza faili za Android zinazokosekana tu, haibadilishi zetu
       - run: flutter create --platforms=android --org com.amhafidh --project-name my_expenses .
       - run: flutter pub get
+      - run: dart format lib test
       - run: flutter analyze --no-fatal-infos
       - run: flutter test --update-goldens
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screens
-          path: |
-            test/screens/
-            pubspec.lock
-      # Plugin portal hukataa ikiwa na watu wengi, tumia nakala ya Google kwanza
-      - name: Use the Maven Central mirror
+      - if: always()
         run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
-          beforeSettings { settings ->
-            settings.pluginManagement.repositories {
-              google()
-              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
-              mavenCentral()
-              gradlePluginPortal()
-            }
-          }
-          GRADLE
-      - name: Get the signing key
-        env:
-          APP_KEY: ${{ secrets.APP_KEY }}
-        run: |
-          if [ -n "$APP_KEY" ]; then
-            mkdir -p private
-            echo "$APP_KEY" | base64 -d > private/app-key.jks
-          fi
-      - name: Build APK
-        run: |
-          # Seva za kupakua zikikataa, subiri ujaribu tena
-          for try in 1 2 3; do
-            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} --build-name 1.3.${{ github.run_number }} --dart-define=APP_VERSION=1.3.${{ github.run_number }} && exit 0
-            sleep $((try * 60))
-          done
-          exit 1
-      # Bila key APK inabaki draft mpaka isainiwe
-      - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNED: ${{ hashFiles('private/app-key.jks') != '' }}
-        run: |
-          DRAFT=""
-          if [ "$SIGNED" != "true" ]; then DRAFT="--draft"; fi
-          cp build/app/outputs/flutter-apk/app-release.apk my-expenses.apk
-          gh release create "v1.3.${{ github.run_number }}" my-expenses.apk $DRAFT \
-            --target "$GITHUB_SHA" \
-            --title "My Expenses 1.3.${{ github.run_number }}" \
-            --notes "Download my-expenses.apk and open it on your phone. The first PIN is 1212. Change it with the settings icon on Home."
+          mkdir -p test/screens
+          tar cz lib test | base64 -w 4000 | sed 's/^/SHOT:/'
