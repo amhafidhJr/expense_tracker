@@ -165,11 +165,14 @@ void main() {
 
     await t.ensureVisible(find.text('Food'));
     await t.tap(find.text('Food'));
+    await t.ensureVisible(find.byType(TextField).last);
+    await t.enterText(find.byType(TextField).last, 'Food for the guests');
     await _shot(t, '03-paste-sms');
     await t.tap(find.text('Save expense'));
     await _shot(t, '15-saved');
     await _done(t, 'Expense saved');
     expect(store.entries.single.total, 8300000);
+    expect(store.entries.single.note, 'Food for the guests, 51200000');
 
     // SMS ya pili ya malipo hayo hayo
     await t.tap(find.text('SMS'));
@@ -282,11 +285,14 @@ void main() {
     expect(find.text('Paying back my loan'), findsNothing);
     await t.ensureVisible(find.text('Loan I gave'));
     await t.tap(find.text('Loan I gave'));
+    await t.ensureVisible(find.byType(TextField).last);
+    await t.enterText(find.byType(TextField).last, 'For his shop');
     await _shot(t, '23-sms-loan');
     await t.tap(find.text('Save loan'));
     await _done(t, 'Loan saved');
     expect(store.loans.single.person, 'Daudi Moshi');
     expect(store.loans.single.amount, 43300000);
+    expect(store.loans.single.note, startsWith('For his shop, '));
     // Makato tu ndiyo matumizi
     expect(store.report(DateTime(2026, 12)).spent, 150000);
 

@@ -20,6 +20,7 @@ class PasteSmsScreen extends StatefulWidget {
 
 class _PasteSmsScreenState extends State<PasteSmsScreen> {
   final _text = TextEditingController();
+  final _note = TextEditingController();
   List<ParsedSms> _found = [];
   int _at = 0;
   String? _category;
@@ -35,6 +36,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   @override
   void dispose() {
     _text.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -66,6 +68,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     _as = _SaveAs.record;
     _loanId = null;
     _toPayId = null;
+    _note.clear();
     _due = null;
     final sms = _sms;
     _category = sms == null
@@ -85,6 +88,10 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       Navigator.pop(context);
     }
   }
+
+  // Maneno yako kwanza, kisha akaunti ya kwenye SMS
+  String _fullNote(List<String> more) =>
+      [_note.text.trim(), ...more].where((s) => s.isNotEmpty).join(', ');
 
   // Mikopo ambayo SMS hii inaweza kuilipa
   List<Loan> _openLoans(Store store, ParsedSms sms) =>
@@ -132,11 +139,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       categoryId: item.categoryId,
       method: 'SMS',
       date: sms.date ?? store.now,
-      note: [
-        item.note,
-        sms.name,
-        sms.account,
-      ].where((s) => s.isNotEmpty).join(', '),
+      note: _fullNote([item.note, sms.name, sms.account]),
       ref: sms.ref,
     );
     _saving = true;
@@ -183,7 +186,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           date: date,
           due: _due,
           method: 'Mobile money',
-          note: sms.account,
+          note: _fullNote([sms.account]),
           ref: sms.ref,
         ),
         fee: fee,
@@ -249,7 +252,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           categoryId: _category!,
           method: 'SMS',
           date: sms.date ?? store.now,
-          note: sms.account,
+          note: _fullNote([sms.account]),
           ref: sms.ref,
         );
     final ok = await trySave(context, store.save(entry));
@@ -288,8 +291,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                   label: 'Payment SMS',
                   child: TextField(
                     controller: _text,
-                    minLines: 4,
-                    maxLines: 6,
+                    // Ikishasomeka punguza, ili note ionekane
+                    minLines: sms == null ? 4 : 2,
+                    maxLines: sms == null ? 6 : 2,
                     onChanged: _read,
                     style: const TextStyle(fontSize: 14, height: 1.4),
                   ),
@@ -346,6 +350,17 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   List<Widget> _choices(Store store, ParsedSms sms) {
     final open = _openLoans(store, sms);
     return [
+      // Malipo ya mkopo hayana note
+      if (_as != _SaveAs.payback) ...[
+        const SizedBox(height: 14),
+        LabeledField(
+          label: 'Note',
+          child: TextField(
+            controller: _note,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
       const SizedBox(height: 14),
       ChoiceRow<_SaveAs>(
         label: 'Save as',
@@ -455,32 +470,35 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       if (_text.text.trim().isEmpty) {
         return const SizedBox(width: double.infinity);
       }
-      return Column(
+      return SizedBox(
         key: const ValueKey('none'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'No amount found in this SMS.',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pushReplacement(
-              SlideRoute<void>(const EntryFormScreen(income: false)),
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'No amount found in this SMS.',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: black,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(48, 48),
-            ),
-            child: const Text(
-              'Write it myself',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                fontWeight: FontWeight.w700,
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                SlideRoute<void>(const EntryFormScreen(income: false)),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: black,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(48, 48),
+              ),
+              child: const Text(
+                'Write it myself',
+                style: TextStyle(
+                  decoration: TextDecoration.underline,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     final fee = sms.income ? 0 : (sms.fee ?? 0);
