@@ -60,6 +60,11 @@ ThemeData appTheme() {
   return ThemeData(
     colorScheme: scheme,
     fontFamily: appFont,
+    // Fonti hii ina nafasi ndogo kati ya maneno
+    textTheme: const TextTheme(
+      bodyMedium: TextStyle(wordSpacing: 1.4),
+      bodyLarge: TextStyle(wordSpacing: 1.4),
+    ),
     scaffoldBackgroundColor: paper,
     iconTheme: const IconThemeData(size: 20, color: black),
     listTileTheme: const ListTileThemeData(

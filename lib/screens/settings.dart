@@ -61,9 +61,8 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final empty = store.entries.isEmpty &&
-        store.loans.isEmpty &&
-        store.backups.isEmpty;
+    final empty =
+        store.entries.isEmpty && store.loans.isEmpty && store.backups.isEmpty;
     return Scaffold(
       body: Column(
         children: [

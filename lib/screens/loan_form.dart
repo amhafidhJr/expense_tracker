@@ -95,7 +95,10 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
           YellowTop(
             child: Column(
               children: [
-                TopBar(widget.loan == null ? 'New loan' : 'Edit loan', back: true),
+                TopBar(
+                  widget.loan == null ? 'New loan' : 'Edit loan',
+                  back: true,
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: SizedBox(

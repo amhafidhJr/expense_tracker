@@ -73,61 +73,61 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final list = store.categories(income: false);
     return Scaffold(
       body: Column(
-      children: [
-        const YellowTop(child: TopBar('Categories', back: true)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: LabeledField(
-                  label: 'New category',
-                  child: TextField(
-                    controller: _name,
-                    maxLength: 24,
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmitted: (_) => _add(),
-                    decoration: const InputDecoration(counterText: ''),
+        children: [
+          const YellowTop(child: TopBar('Categories', back: true)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: LabeledField(
+                    label: 'New category',
+                    child: TextField(
+                      controller: _name,
+                      maxLength: 24,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => _add(),
+                      decoration: const InputDecoration(counterText: ''),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              PressScale(
-                child: FilledButton.icon(
-                  onPressed: _add,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                const SizedBox(width: 10),
+                PressScale(
+                  child: FilledButton.icon(
+                    onPressed: _add,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(64, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
                   ),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add'),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              AppCard(
-                child: Column(
-                  children: [
-                    for (final (i, c) in list.indexed)
-                      FadeIn(
-                        key: ValueKey(c.id),
-                        index: i,
-                        child: _tile(store, c, last: i == list.length - 1),
-                      ),
-                  ],
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                AppCard(
+                  child: Column(
+                    children: [
+                      for (final (i, c) in list.indexed)
+                        FadeIn(
+                          key: ValueKey(c.id),
+                          index: i,
+                          child: _tile(store, c, last: i == list.length - 1),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     );
   }
 

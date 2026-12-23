@@ -342,7 +342,11 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           onPick: (id) => setState(() => _loanId = id),
           options: [
             for (final l in open)
-              (l.id, '${l.person}, ${money(l.left)} left', Icons.person_outline),
+              (
+                l.id,
+                '${l.person}, ${money(l.left)} left',
+                Icons.person_outline,
+              ),
           ],
         ),
       },

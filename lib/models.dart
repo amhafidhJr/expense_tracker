@@ -183,7 +183,9 @@ class Loan {
 
   bool isLate(DateTime now) {
     final d = due;
-    return !done && d != null && d.isBefore(DateTime(now.year, now.month, now.day));
+    return !done &&
+        d != null &&
+        d.isBefore(DateTime(now.year, now.month, now.day));
   }
 
   Loan withPayments(List<LoanPayment> payments) => Loan(

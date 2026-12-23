@@ -147,10 +147,8 @@ class _MonthCard extends StatelessWidget {
             tween: Tween(begin: 0, end: share / 100),
             duration: motion(context, 900),
             curve: Curves.easeOutCubic,
-            builder: (_, v, child) => CustomPaint(
-              painter: _RingPainter(v),
-              child: child,
-            ),
+            builder: (_, v, child) =>
+                CustomPaint(painter: _RingPainter(v), child: child),
             child: SizedBox.square(
               dimension: 136,
               child: Padding(
@@ -181,7 +179,11 @@ class _MonthCard extends StatelessWidget {
   static const _soft = TextStyle(fontSize: 12, color: Color(0xFFF5EBCB));
 
   Widget _center(String? name, int share) => name == null
-      ? const Text('Nothing\nspent yet', textAlign: TextAlign.center, style: _soft)
+      ? const Text(
+          'Nothing\nspent yet',
+          textAlign: TextAlign.center,
+          style: _soft,
+        )
       : Column(
           mainAxisSize: MainAxisSize.min,
           children: [

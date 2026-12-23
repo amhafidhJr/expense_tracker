@@ -55,11 +55,7 @@ final sampleLoans = [
     method: 'Mobile money',
     note: 'For school fees',
     payments: [
-      LoanPayment(
-        id: 'p2',
-        amount: 1500000,
-        date: DateTime(2026, 12, 20),
-      ),
+      LoanPayment(id: 'p2', amount: 1500000, date: DateTime(2026, 12, 20)),
       LoanPayment(
         id: 'p1',
         amount: 2500000,

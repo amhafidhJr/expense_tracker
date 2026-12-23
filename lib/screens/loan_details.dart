@@ -172,9 +172,7 @@ class LoanDetailsScreen extends StatelessWidget {
     final due = loan.due;
     final title = loan.done
         ? 'Fully paid'
-        : (loan.given
-              ? '${loan.person} owes me'
-              : 'I owe ${loan.person}');
+        : (loan.given ? '${loan.person} owes me' : 'I owe ${loan.person}');
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
