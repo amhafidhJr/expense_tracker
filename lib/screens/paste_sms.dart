@@ -9,6 +9,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'entry_form.dart';
 
+enum _SaveAs { record, loan, payback }
+
 class PasteSmsScreen extends StatefulWidget {
   const PasteSmsScreen({super.key});
 
@@ -21,6 +23,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   List<ParsedSms> _found = [];
   int _at = 0;
   String? _category;
+  _SaveAs _as = _SaveAs.record;
+  String? _loanId;
+  DateTime? _due;
   bool _tried = false;
   bool _saving = false;
 
@@ -57,6 +62,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
 
   void _prepare() {
     _tried = false;
+    _as = _SaveAs.record;
+    _loanId = null;
+    _due = null;
     final sms = _sms;
     _category = sms == null
         ? null
@@ -74,6 +82,101 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     } else {
       Navigator.pop(context);
     }
+  }
+
+  // Mikopo ambayo SMS hii inaweza kuilipa
+  List<Loan> _openLoans(Store store, ParsedSms sms) =>
+      store.loans.where((l) => !l.done && l.given == sms.income).toList();
+
+  void _pickAs(Store store, ParsedSms sms, _SaveAs as) => setState(() {
+    _as = as;
+    _tried = false;
+    if (as != _SaveAs.payback) return;
+    final open = _openLoans(store, sms);
+    final words = sms.name.toLowerCase().split(' ');
+    for (final l in open) {
+      final same = l.person.toLowerCase().split(' ').any(words.contains);
+      if (same || open.length == 1) {
+        _loanId = l.id;
+        break;
+      }
+    }
+  });
+
+  Future<void> _saveLoan(ParsedSms sms) async {
+    if (_saving) return;
+    final store = StoreScope.read(context);
+    final date = sms.date ?? store.now;
+    final feeCents = sms.income ? 0 : (sms.fee ?? 0);
+    final fee = feeCents == 0
+        ? null
+        : Entry(
+            id: store.newId(),
+            income: false,
+            amount: feeCents,
+            name: 'Loan fee',
+            categoryId: otherExpense,
+            method: 'SMS',
+            date: date,
+            note: sms.name,
+          );
+    final Future<void> Function() work;
+    final String title;
+    if (_as == _SaveAs.loan) {
+      title = 'Loan saved';
+      work = () => store.saveLoan(
+        Loan(
+          id: store.newId(),
+          given: !sms.income,
+          person: sms.name.isEmpty ? 'No name' : sms.name,
+          amount: sms.amount,
+          date: date,
+          due: _due,
+          method: 'Mobile money',
+          note: sms.account,
+          ref: sms.ref,
+        ),
+        fee: fee,
+      );
+    } else {
+      final loan = store.findLoan(_loanId ?? '');
+      if (loan == null) {
+        await showAlert(context, 'Choose the loan');
+        return;
+      }
+      if (sms.amount > loan.left) {
+        await showAlert(
+          context,
+          'More than the loan',
+          'Only TSh ${money(loan.left)} is left on this loan.',
+        );
+        return;
+      }
+      title = 'Payment saved';
+      work = () => store.addPayment(
+        loan,
+        LoanPayment(
+          id: store.newId(),
+          amount: sms.amount,
+          date: date,
+          method: 'Mobile money',
+          ref: sms.ref,
+        ),
+        fee: fee,
+      );
+    }
+    _saving = true;
+    final ok = await trySave(context, work());
+    if (!mounted) return;
+    if (ok) {
+      await showSuccess(
+        context,
+        title,
+        'TSh ${money(sms.amount)}${sms.name.isEmpty ? '' : ', ${sms.name}'}',
+      );
+    }
+    _saving = false;
+    if (ok && mounted) _next();
   }
 
   Future<void> _save(ParsedSms sms, Entry? old) async {
@@ -119,6 +222,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     final store = StoreScope.of(context);
     final sms = _sms;
     final old = store.findByRef(sms?.ref);
+    final used = store.isRefUsed(sms?.ref);
     // SMS ya pili inaweza kuleta makato ambayo ya kwanza haikuwa nayo
     final addFee =
         old != null && !old.income && old.fee == 0 && (sms?.fee ?? 0) > 0;
@@ -149,7 +253,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(64, 44),
                         textStyle: const TextStyle(
-                          fontFamily: 'Roboto',
+                          fontFamily: appFont,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -171,18 +275,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                       child: child,
                     ),
                   ),
-                  child: _result(sms, old),
+                  child: _result(sms, used),
                 ),
-                if (sms != null && old == null) ...[
-                  const SizedBox(height: 14),
-                  CategoryPicker(
-                    label: sms.income ? 'Received from' : 'Category',
-                    categories: store.categories(income: sms.income),
-                    selected: _category,
-                    missing: _tried && _category == null,
-                    onPick: (id) => setState(() => _category = id),
-                  ),
-                ],
+                if (sms != null && !used) ..._choices(store, sms),
               ],
             ),
           ),
@@ -190,7 +285,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-              child: _button(sms, old, addFee),
+              child: _button(sms, old, used, addFee),
             ),
           ),
         ],
@@ -198,18 +293,83 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     );
   }
 
-  Widget _button(ParsedSms? sms, Entry? old, bool addFee) {
+  List<Widget> _choices(Store store, ParsedSms sms) {
+    final open = _openLoans(store, sms);
+    return [
+      const SizedBox(height: 14),
+      ChoiceRow<_SaveAs>(
+        label: 'Save as',
+        selected: _as,
+        onPick: (v) => _pickAs(store, sms, v),
+        options: [
+          (
+            _SaveAs.record,
+            sms.income ? 'Income' : 'Expense',
+            Icons.receipt_long_outlined,
+          ),
+          (
+            _SaveAs.loan,
+            sms.income ? 'Loan I took' : 'Loan I gave',
+            Icons.swap_horiz,
+          ),
+          if (open.isNotEmpty)
+            (
+              _SaveAs.payback,
+              sms.income ? 'Paid back to me' : 'Paying back my loan',
+              Icons.check_circle_outline,
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      switch (_as) {
+        _SaveAs.record => CategoryPicker(
+          label: sms.income ? 'Received from' : 'Category',
+          categories: store.categories(income: sms.income),
+          selected: _category,
+          missing: _tried && _category == null,
+          onPick: (id) => setState(() => _category = id),
+        ),
+        _SaveAs.loan => DateField(
+          label: 'Pay back by',
+          value: _due,
+          last: DateTime(store.now.year + 30),
+          onPick: (d) => setState(() => _due = d),
+          onClear: () => setState(() => _due = null),
+        ),
+        _SaveAs.payback => ChoiceRow<String>(
+          label: 'Which loan',
+          selected: _loanId,
+          onPick: (id) => setState(() => _loanId = id),
+          options: [
+            for (final l in open)
+              (l.id, '${l.person}, ${money(l.left)} left', Icons.person_outline),
+          ],
+        ),
+      },
+    ];
+  }
+
+  Widget _button(ParsedSms? sms, Entry? old, bool used, bool addFee) {
     var label = 'Save';
     VoidCallback? action;
     if (sms != null && addFee) {
       label = 'Add fee';
       action = () => _save(sms, old);
-    } else if (sms != null && old != null) {
+    } else if (sms != null && used) {
       label = _at + 1 < _found.length ? 'Next' : 'Close';
       action = _next;
     } else if (sms != null) {
-      label = sms.income ? 'Save income' : 'Save expense';
-      action = () => _save(sms, null);
+      switch (_as) {
+        case _SaveAs.record:
+          label = sms.income ? 'Save income' : 'Save expense';
+          action = () => _save(sms, null);
+        case _SaveAs.loan:
+          label = 'Save loan';
+          action = () => _saveLoan(sms);
+        case _SaveAs.payback:
+          label = 'Save payment';
+          action = () => _saveLoan(sms);
+      }
     }
     return FilledButton(
       onPressed: action,
@@ -218,7 +378,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     );
   }
 
-  Widget _result(ParsedSms? sms, Entry? old) {
+  Widget _result(ParsedSms? sms, bool used) {
     if (sms == null) {
       if (_text.text.trim().isEmpty) {
         return const SizedBox(width: double.infinity);
@@ -253,11 +413,11 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     }
     final fee = sms.income ? 0 : (sms.fee ?? 0);
     final many = _found.length > 1 ? ' (${_at + 1} of ${_found.length})' : '';
-    final title = old != null
+    final title = used
         ? 'Already saved'
         : (sms.income ? 'Money received' : 'Money sent');
     return Container(
-      key: ValueKey('$_at ${sms.ref} ${sms.amount} ${sms.fee} ${old == null}'),
+      key: ValueKey('$_at ${sms.ref} ${sms.amount} ${sms.fee} $used'),
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       decoration: BoxDecoration(
@@ -286,7 +446,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                   style: const TextStyle(
                     fontSize: 32,
                     height: 1.25,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],

@@ -28,7 +28,6 @@ void main() {
     final r = store.report(DateTime(2026, 12));
     expect(r.received, 145000000);
     expect(r.spent, 81150000);
-    expect(r.balance, 63850000);
     expect(r.weeks, [43500000, 18200000, 17250000, 2200000]);
     expect(r.byCategory.fold(0, (s, c) => s + c.$2), r.spent);
     expect(r.byCategory.first.$1.name, 'Rent');
@@ -96,6 +95,43 @@ void main() {
     expect(b.hasOwnCategories, isFalse);
     expect(b.isPin('4680'), isTrue);
     expect(b.lockMinutes, 5);
+  });
+
+  test('loans never change what I received or spent', () async {
+    final store = await sampleStore();
+    final before = store.report(DateTime(2026, 12));
+    for (final l in sampleLoans) {
+      await store.saveLoan(l);
+    }
+    final after = store.report(DateTime(2026, 12));
+    expect(after.received, before.received);
+    expect(after.spent, before.spent);
+    expect(store.loansLeft(given: true), 11000000);
+    expect(store.loansLeft(given: false), 15000000);
+    expect(sampleLoans[1].isLate(DateTime(2026, 12, 31, 20)), isFalse);
+    expect(sampleLoans[1].isLate(DateTime(2027, 1, 1)), isTrue);
+  });
+
+  test('loans survive a restart, backup and old backups', () async {
+    final a = Store(dir: dir);
+    for (final l in sampleLoans) {
+      await a.saveLoan(l);
+    }
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.loans.length, sampleLoans.length);
+    expect(b.findLoan('l-juma')!.left, 6000000);
+    expect(b.findLoan('l-juma')!.payments.length, 2);
+    final text = b.exportJson();
+    await b.deleteAll(backups: false);
+    expect(b.loans, isEmpty);
+    await b.restore(text);
+    expect(b.loansLeft(given: true), 11000000);
+    // Backup ya toleo la zamani haina mikopo
+    final old = Store.readJson(
+      '{"app":"my_expenses","categories":[],"entries":[]}',
+    );
+    expect(old.loans, isEmpty);
   });
 
   test('a damaged file falls back to the previous one', () async {

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+const appFont = 'Jakarta';
+
+const gold = Color(0xFFE0B63A);
 const lightYellow = Color(0xFFFFF3B0);
 const yellow = Color(0xFFFFE366);
 const black = Color(0xFF141414);
@@ -50,18 +53,18 @@ ThemeData appTheme() {
     borderSide: BorderSide(color: black, width: width),
   );
   const buttonText = TextStyle(
-    fontFamily: 'Roboto',
+    fontFamily: appFont,
     fontSize: 15,
     fontWeight: FontWeight.w700,
   );
   return ThemeData(
     colorScheme: scheme,
-    fontFamily: 'Roboto',
+    fontFamily: appFont,
     scaffoldBackgroundColor: paper,
     iconTheme: const IconThemeData(size: 20, color: black),
     listTileTheme: const ListTileThemeData(
       titleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: appFont,
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: black,
@@ -105,7 +108,7 @@ ThemeData appTheme() {
       shape: StadiumBorder(),
       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       labelStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: appFont,
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: black,
@@ -118,3 +121,17 @@ ThemeData appTheme() {
     ),
   );
 }
+
+final segmentStyle = SegmentedButton.styleFrom(
+  minimumSize: const Size(64, 42),
+  backgroundColor: Colors.white,
+  foregroundColor: black,
+  selectedBackgroundColor: black,
+  selectedForegroundColor: yellow,
+  side: const BorderSide(color: black, width: 1.2),
+  textStyle: const TextStyle(
+    fontFamily: appFont,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  ),
+);
