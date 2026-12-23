@@ -15,6 +15,14 @@ class BackupFile {
   String get name => file.uri.pathSegments.last;
 }
 
+/// Kila kitu kilichomo kwenye faili la backup.
+class SavedData {
+  const SavedData(this.categories, this.entries, this.loans);
+  final List<Category> categories;
+  final List<Entry> entries;
+  final List<Loan> loans;
+}
+
 class MonthReport {
   MonthReport(this.month, this.entries, List<Category> categories) {
     for (final e in entries) {
@@ -42,7 +50,6 @@ class MonthReport {
   int spent = 0;
   late final List<(Category, int, int)> byCategory;
 
-  int get balance => received - spent;
   int get spentCount => entries.where((e) => !e.income).length;
   int share(int amount) => spent == 0 ? 0 : (amount * 100 / spent).round();
 }
@@ -54,6 +61,7 @@ class Store extends ChangeNotifier {
   final Directory? dir;
   final DateTime Function() _clock;
   List<Entry> _entries = [];
+  List<Loan> _loans = [];
   List<Category> _categories = [...defaultCategories];
   List<BackupFile> _backups = [];
   Future<void> _writing = Future.value();
@@ -85,6 +93,7 @@ class Store extends ChangeNotifier {
   // PIN inabaki; kila kitu kingine kinafutwa
   Future<void> deleteAll({required bool backups}) async {
     _entries = [];
+    _loans = [];
     _categories = [...defaultCategories];
     await _changed();
     final folder = dir;
@@ -114,6 +123,7 @@ class Store extends ChangeNotifier {
   }
 
   List<Entry> get entries => List.unmodifiable(_entries);
+  List<Loan> get loans => List.unmodifiable(_loans);
   List<BackupFile> get backups => List.unmodifiable(_backups);
   List<Category> categories({required bool income}) =>
       _categories.where((c) => c.income == income).toList();
@@ -143,6 +153,51 @@ class Store extends ChangeNotifier {
     final t = DateTime.now().microsecondsSinceEpoch;
     _lastId = t > _lastId ? t : _lastId + 1;
     return _lastId.toRadixString(36);
+  }
+
+  int loansLeft({required bool given}) => _loans
+      .where((l) => l.given == given && !l.done)
+      .fold(0, (sum, l) => sum + l.left);
+
+  Loan? findLoan(String id) {
+    for (final l in _loans) {
+      if (l.id == id) return l;
+    }
+    return null;
+  }
+
+  // SMS moja isihifadhiwe mara mbili, hata kama ni mkopo
+  bool isRefUsed(String? ref) =>
+      ref != null &&
+      (findByRef(ref) != null ||
+          _loans.any(
+            (l) => l.ref == ref || l.payments.any((p) => p.ref == ref),
+          ));
+
+  /// [fee] ni makato ya kutuma, yanabaki kuwa matumizi.
+  Future<void> saveLoan(Loan loan, {Entry? fee}) {
+    _loans = [
+      for (final l in _loans)
+        if (l.id != loan.id) l,
+      loan,
+    ];
+    if (fee != null) _entries = [..._entries, fee];
+    return _changed();
+  }
+
+  Future<void> addPayment(Loan loan, LoanPayment payment, {Entry? fee}) =>
+      saveLoan(loan.withPayments([...loan.payments, payment]), fee: fee);
+
+  Future<void> deletePayment(Loan loan, String paymentId) => saveLoan(
+    loan.withPayments([
+      for (final p in loan.payments)
+        if (p.id != paymentId) p,
+    ]),
+  );
+
+  Future<void> deleteLoan(String id) {
+    _loans = _loans.where((l) => l.id != id).toList();
+    return _changed();
   }
 
   Entry? findByRef(String? ref) {
@@ -219,10 +274,11 @@ class Store extends ChangeNotifier {
     'savedAt': now.toIso8601String(),
     'categories': [for (final c in _categories) c.toJson()],
     'entries': [for (final e in _entries) e.toJson()],
+    'loans': [for (final l in _loans) l.toJson()],
   });
 
   /// Inatupa FormatException kama faili si backup ya app hii.
-  static (List<Category>, List<Entry>) readJson(String text) {
+  static SavedData readJson(String text) {
     try {
       final j = jsonDecode(text) as Map<String, dynamic>;
       if (j['app'] != 'my_expenses') throw const FormatException('Not ours');
@@ -240,7 +296,12 @@ class Store extends ChangeNotifier {
         for (final e in j['entries'] as List)
           Entry.fromJson(e as Map<String, dynamic>),
       ];
-      return (categories, entries);
+      // Backup za zamani hazina mikopo
+      final loans = [
+        for (final l in j['loans'] as List? ?? const [])
+          Loan.fromJson(l as Map<String, dynamic>),
+      ];
+      return SavedData(categories, entries, loans);
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -249,11 +310,12 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> restore(String text) async {
-    final (categories, entries) = readJson(text);
+    final data = readJson(text);
     // Hifadhi za sasa kwanza, ikitokea umekosea faili
-    if (_entries.isNotEmpty) await createBackup();
-    _categories = categories;
-    _entries = entries;
+    if (_entries.isNotEmpty || _loans.isNotEmpty) await createBackup();
+    _categories = data.categories;
+    _entries = data.entries;
+    _loans = data.loans;
     await _changed();
   }
 
@@ -310,9 +372,10 @@ class Store extends ChangeNotifier {
     for (final file in [_file, _previous]) {
       if (!await file.exists()) continue;
       try {
-        final (categories, entries) = readJson(await file.readAsString());
-        _categories = categories;
-        _entries = entries;
+        final data = readJson(await file.readAsString());
+        _categories = data.categories;
+        _entries = data.entries;
+        _loans = data.loans;
         _sort();
         return;
       } on Exception {
@@ -322,10 +385,16 @@ class Store extends ChangeNotifier {
     }
   }
 
-  void _sort() => _entries.sort((a, b) {
-    final byDate = b.date.compareTo(a.date);
-    return byDate != 0 ? byDate : b.id.compareTo(a.id);
-  });
+  void _sort() {
+    _entries.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : b.id.compareTo(a.id);
+    });
+    _loans.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : b.id.compareTo(a.id);
+    });
+  }
 
   Future<void> _changed() {
     _sort();

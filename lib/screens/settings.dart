@@ -4,6 +4,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'backup.dart';
+import 'categories.dart';
 import 'change_pin.dart';
 
 const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.1');
@@ -47,6 +48,7 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (_) => _DeleteAllDialog(
         records: store.entries.length,
+        loans: store.loans.length,
         backups: store.backups.length,
       ),
     );
@@ -59,7 +61,8 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final empty = store.entries.isEmpty && store.backups.isEmpty;
+    final empty =
+        store.entries.isEmpty && store.loans.isEmpty && store.backups.isEmpty;
     return Scaffold(
       body: Column(
         children: [
@@ -85,6 +88,15 @@ class SettingsScreen extends StatelessWidget {
                         onTap: () => _pickLock(context, store),
                       ),
                     ],
+                  ),
+                ),
+                const SectionTitle('Records'),
+                AppCard(
+                  child: _Row(
+                    Icons.sell_outlined,
+                    'Categories',
+                    last: true,
+                    onTap: () => openPage(context, const CategoriesScreen()),
                   ),
                 ),
                 const SectionTitle('Data'),
@@ -179,8 +191,13 @@ class _Row extends StatelessWidget {
 }
 
 class _DeleteAllDialog extends StatefulWidget {
-  const _DeleteAllDialog({required this.records, required this.backups});
+  const _DeleteAllDialog({
+    required this.records,
+    required this.loans,
+    required this.backups,
+  });
   final int records;
+  final int loans;
   final int backups;
 
   @override
@@ -195,7 +212,7 @@ class _DeleteAllDialogState extends State<_DeleteAllDialog> {
     icon: Icons.delete_outline,
     title: 'Delete all data?',
     text:
-        'Records: ${widget.records}. Your own categories will be removed too. '
+        'Records: ${widget.records}, loans: ${widget.loans}. Your own categories will be removed too. '
         'Your PIN stays the same. This cannot be undone.',
     extra: widget.backups == 0
         ? null

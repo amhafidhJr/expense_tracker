@@ -77,14 +77,14 @@ class _EntryDetails extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 30,
                   height: 1.3,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   fontFeatures: figures,
                 ),
               ),
             ),
             const SizedBox(height: 10),
             if (e.note.isNotEmpty) ...[
-              _note(e.note),
+              NoteBox(e.note),
               const SizedBox(height: 10),
             ],
             _line(e.income ? 'Received from' : 'Category', category.name),
@@ -123,26 +123,6 @@ class _EntryDetails extends StatelessWidget {
       ),
     );
   }
-
-  Widget _note(String text) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-    decoration: BoxDecoration(
-      color: lightYellow,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Note',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 3),
-        SelectableText(text, style: const TextStyle(fontSize: 15, height: 1.4)),
-      ],
-    ),
-  );
 
   Widget _line(String label, String value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),

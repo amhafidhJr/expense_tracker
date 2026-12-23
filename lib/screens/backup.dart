@@ -63,15 +63,16 @@ class _BackupScreenState extends State<BackupScreen> {
   );
 
   Future<void> _restore(String text) async {
-    final (_, entries) = Store.readJson(text);
+    final data = Store.readJson(text);
+    final entries = data.entries;
     if (!mounted) return;
     final store = StoreScope.read(context);
     final yes = await confirm(
       context,
       title: 'Restore backup?',
       text:
-          'It has ${entries.length} records and will replace the '
-          '${store.entries.length} records in the app now.',
+          'It has ${entries.length} records and ${data.loans.length} loans. '
+          'They will replace everything in the app now.',
       action: 'Restore',
       icon: Icons.restore,
     );
@@ -81,7 +82,7 @@ class _BackupScreenState extends State<BackupScreen> {
       await showSuccess(
         context,
         'Backup restored',
-        'Records: ${entries.length}',
+        'Records: ${entries.length}, loans: ${data.loans.length}',
       );
     }
   }
@@ -146,7 +147,7 @@ class _BackupScreenState extends State<BackupScreen> {
                         style: const TextStyle(
                           fontSize: 26,
                           height: 1.25,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],

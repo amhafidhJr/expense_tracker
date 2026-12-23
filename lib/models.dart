@@ -116,3 +116,117 @@ class Entry {
     ref: j['ref'] as String?,
   );
 }
+
+const payMethods = ['Cash', 'Mobile money', 'Bank'];
+
+class LoanPayment {
+  const LoanPayment({
+    required this.id,
+    required this.amount,
+    required this.date,
+    this.method = 'Cash',
+    this.ref,
+  });
+
+  final String id;
+  final int amount;
+  final DateTime date;
+  final String method;
+  final String? ref;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    'method': method,
+    if (ref != null) 'ref': ref,
+  };
+
+  factory LoanPayment.fromJson(Map<String, dynamic> j) => LoanPayment(
+    id: j['id'] as String,
+    amount: j['amount'] as int,
+    date: DateTime.parse(j['date'] as String),
+    method: j['method'] as String? ?? 'Cash',
+    ref: j['ref'] as String?,
+  );
+}
+
+/// Mkopo niliotoa (given) au niliokopa.
+class Loan {
+  const Loan({
+    required this.id,
+    required this.given,
+    required this.person,
+    required this.amount,
+    required this.date,
+    this.due,
+    this.method = 'Cash',
+    this.note = '',
+    this.ref,
+    this.payments = const [],
+  });
+
+  final String id;
+  final bool given;
+  final String person;
+  final int amount;
+  final DateTime date;
+  final DateTime? due;
+  final String method;
+  final String note;
+  final String? ref;
+  final List<LoanPayment> payments;
+
+  int get paid => payments.fold(0, (sum, p) => sum + p.amount);
+  int get left => amount - paid;
+  bool get done => left <= 0;
+
+  bool isLate(DateTime now) {
+    final d = due;
+    return !done &&
+        d != null &&
+        d.isBefore(DateTime(now.year, now.month, now.day));
+  }
+
+  Loan withPayments(List<LoanPayment> payments) => Loan(
+    id: id,
+    given: given,
+    person: person,
+    amount: amount,
+    date: date,
+    due: due,
+    method: method,
+    note: note,
+    ref: ref,
+    payments: [...payments]..sort((a, b) => b.date.compareTo(a.date)),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'given': given,
+    'person': person,
+    'amount': amount,
+    'date': date.toIso8601String(),
+    if (due != null) 'due': due!.toIso8601String(),
+    'method': method,
+    'note': note,
+    if (ref != null) 'ref': ref,
+    'payments': [for (final p in payments) p.toJson()],
+  };
+
+  factory Loan.fromJson(Map<String, dynamic> j) => Loan(
+    id: j['id'] as String,
+    given: j['given'] as bool,
+    person: j['person'] as String,
+    amount: j['amount'] as int,
+    date: DateTime.parse(j['date'] as String),
+    due: j['due'] == null ? null : DateTime.parse(j['due'] as String),
+    method: j['method'] as String? ?? 'Cash',
+    note: j['note'] as String? ?? '',
+    ref: j['ref'] as String?,
+    payments: [
+      for (final p in j['payments'] as List? ?? const [])
+        LoanPayment.fromJson(p as Map<String, dynamic>),
+    ],
+  );
+}
