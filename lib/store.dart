@@ -57,6 +57,7 @@ class Store extends ChangeNotifier {
   List<BackupFile> _backups = [];
   Future<void> _writing = Future.value();
   int _lastId = 0;
+  String _pin = '1212';
 
   static Future<Store> open() async {
     final store = Store(dir: await getApplicationDocumentsDirectory());
@@ -65,6 +66,14 @@ class Store extends ChangeNotifier {
   }
 
   DateTime get now => _clock();
+  bool isPin(String typed) => typed == _pin;
+
+  // PIN inakaa kwenye simu tu, haiingii kwenye backup
+  Future<void> setPin(String pin) async {
+    if (dir != null) await _pinFile.writeAsString(pin, flush: true);
+    _pin = pin;
+  }
+
   List<Entry> get entries => List.unmodifiable(_entries);
   List<BackupFile> get backups => List.unmodifiable(_backups);
   List<Category> categories({required bool income}) =>
@@ -245,11 +254,16 @@ class Store extends ChangeNotifier {
   }
 
   File get _file => File('${dir!.path}/data.json');
+  File get _pinFile => File('${dir!.path}/pin.txt');
   File get _previous => File('${dir!.path}/data.previous.json');
 
   Future<void> load() async {
     if (dir == null) return;
     await _readBackups();
+    if (await _pinFile.exists()) {
+      final saved = await _pinFile.readAsString();
+      if (RegExp(r'^\d{4}$').hasMatch(saved)) _pin = saved;
+    }
     for (final file in [_file, _previous]) {
       if (!await file.exists()) continue;
       try {

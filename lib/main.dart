@@ -64,10 +64,14 @@ class _MyExpensesAppState extends State<MyExpensesApp>
     return true;
   }
 
-  void _unlock() => setState(() {
-    _locked = false;
-    _opened = true;
-  });
+  String? _tryPin(String pin) {
+    if (!widget.store.isPin(pin)) return 'Wrong PIN';
+    setState(() {
+      _locked = false;
+      _opened = true;
+    });
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) => StoreScope(
@@ -94,7 +98,7 @@ class _MyExpensesAppState extends State<MyExpensesApp>
               ),
             ),
             child: _locked
-                ? PinScreen(onUnlock: _unlock)
+                ? PinScreen(title: 'Enter PIN', onPin: _tryPin)
                 : const IgnorePointer(child: SizedBox.expand()),
           ),
         ],

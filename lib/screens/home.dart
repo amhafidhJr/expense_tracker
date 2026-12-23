@@ -5,6 +5,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'backup.dart';
+import 'change_pin.dart';
 import 'entry_form.dart';
 import 'paste_sms.dart';
 
@@ -120,6 +121,11 @@ class _Balance extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Change PIN',
+                  onPressed: () => openPage(context, const ChangePinScreen()),
+                  icon: const Icon(Icons.lock_outline),
                 ),
                 IconButton(
                   tooltip: 'Backup',
