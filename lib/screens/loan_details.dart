@@ -134,6 +134,8 @@ class LoanDetailsScreen extends StatelessWidget {
                         loan.given ? 'Sent by' : 'Received by',
                         loan.method,
                       ),
+                      if (loan.given && loan.source != null)
+                        _line('Paid from', loan.source!),
                       if (loan.ref != null) _line('Reference', loan.ref!),
                     ],
                   ),

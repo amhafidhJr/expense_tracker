@@ -38,6 +38,14 @@ Future<void> _done(WidgetTester t, String title) async {
   await t.pumpAndSettle();
 }
 
+Future<void> _choose(WidgetTester t, String source) async {
+  await t.ensureVisible(find.byTooltip('Paid from'));
+  await t.tap(find.byTooltip('Paid from'));
+  await t.pumpAndSettle();
+  await t.tap(find.text(source).last);
+  await t.pumpAndSettle();
+}
+
 Future<void> _shot(WidgetTester t, String name) async {
   await t.pumpAndSettle();
   await expectLater(
@@ -331,7 +339,12 @@ void main() {
     await t.enterText(find.byType(TextField), '36000');
     await t.tap(find.text('Mobile money'));
     await t.tap(find.text('Yes, paid'));
+    await t.pumpAndSettle();
+    expect(find.text('Choose where the money came from'), findsOneWidget);
+    await _choose(t, 'TRA');
+    await t.tap(find.text('Yes, paid'));
     await _done(t, 'Expense saved');
+    expect(store.entries.first.source, 'TRA');
     expect(find.text('Internet bundle'), findsNothing);
     expect(store.entries.first.amount, 3600000);
     expect(store.entries.first.method, 'Mobile money');
@@ -376,6 +389,59 @@ void main() {
     expect(store.entries.single.name, 'Shop');
     expect(store.entries.single.ref, '12231726C6');
     expect(store.toPay.single.due, DateTime(2027, 1, 23));
+  });
+
+  testWidgets('cash asks where the money came from', (t) async {
+    final store = await _start(t);
+    await _pin(t, _right);
+    await t.tap(find.text('Cash'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '1000');
+    await t.enterText(find.byType(TextField).at(1), 'Water');
+    await t.tap(find.text('Food'));
+    await t.tap(find.text('Save expense'));
+    await t.pumpAndSettle();
+    expect(find.text('Choose where the money came from'), findsOneWidget);
+    await t.tap(find.byTooltip('Paid from'));
+    await _shot(t, '28-choose-source');
+    await t.tap(find.text('TRA'));
+    await _shot(t, '29-cash-source');
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.entries.first.source, 'TRA');
+
+    await t.tap(find.text('Reports'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Money from'));
+    await _shot(t, '30-money-from');
+    expect(find.text('660,500'), findsOneWidget);
+    await t.tap(find.text('TRA'));
+    await _shot(t, '31-tra');
+    expect(find.text('Water'), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not chosen'));
+    await t.pumpAndSettle();
+    expect(find.text('Airtime and data'), findsOneWidget);
+  });
+
+  testWidgets('SMS asks where the money came from', (t) async {
+    final store = await _start(t);
+    await _pin(t, _right);
+    await t.tap(find.text('SMS'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), sms.lipaAccepted);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Food'));
+    await t.tap(find.text('Food'));
+    await t.tap(find.text('Save expense'));
+    await t.pumpAndSettle();
+    expect(store.entries.any((e) => e.ref == '12231726C6'), isFalse);
+    await _choose(t, 'Extra work');
+    await _shot(t, '32-sms-source');
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.findByRef('12231726C6')!.source, 'Extra work');
   });
 
   testWidgets('delete all data asks first, then clears', (t) async {
@@ -468,6 +534,8 @@ void main() {
       await t.tap(find.text(tab));
       await t.pumpAndSettle();
     }
+    await t.tap(find.text('Money from'));
+    await _shot(t, '33-small-sources');
     await t.tap(find.text('Table'));
     await _shot(t, '12-small-phone');
   });

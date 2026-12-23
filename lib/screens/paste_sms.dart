@@ -27,6 +27,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   _SaveAs _as = _SaveAs.record;
   String? _loanId;
   String? _toPayId;
+  String? _source;
   DateTime? _due;
   bool _tried = false;
   bool _saving = false;
@@ -68,6 +69,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     _as = _SaveAs.record;
     _loanId = null;
     _toPayId = null;
+    _source = null;
     _note.clear();
     _due = null;
     final sms = _sms;
@@ -87,6 +89,15 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     } else {
       Navigator.pop(context);
     }
+  }
+
+  // Pesa iliyotoka tu ndiyo inaulizwa chanzo
+  bool _noSource(Store store, ParsedSms sms) {
+    if (sms.income || _as == _SaveAs.payback) return false;
+    if (!sourceMissing(store, _source)) return false;
+    HapticFeedback.mediumImpact();
+    setState(() => _tried = true);
+    return true;
   }
 
   // Maneno yako kwanza, kisha akaunti ya kwenye SMS
@@ -124,6 +135,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   Future<void> _saveToPay(ParsedSms sms) async {
     if (_saving) return;
     final store = StoreScope.read(context);
+    if (_noSource(store, sms)) return;
     final found = store.toPay.where((t) => t.id == _toPayId);
     if (found.isEmpty) {
       await showAlert(context, 'Choose what you paid');
@@ -141,6 +153,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       date: sms.date ?? store.now,
       note: _fullNote([item.note, sms.name, sms.account]),
       ref: sms.ref,
+      source: sourceToSave(_source),
     );
     _saving = true;
     final ok = await trySave(context, store.payItem(item, entry));
@@ -159,6 +172,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   Future<void> _saveLoan(ParsedSms sms) async {
     if (_saving) return;
     final store = StoreScope.read(context);
+    if (_noSource(store, sms)) return;
     final date = sms.date ?? store.now;
     final feeCents = sms.income ? 0 : (sms.fee ?? 0);
     final fee = feeCents == 0
@@ -172,6 +186,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
             method: 'SMS',
             date: date,
             note: sms.name,
+            source: sourceToSave(_source),
           );
     final Future<void> Function() work;
     final String title;
@@ -188,6 +203,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           method: 'Mobile money',
           note: _fullNote([sms.account]),
           ref: sms.ref,
+          source: sms.income ? null : sourceToSave(_source),
         ),
         fee: fee,
       );
@@ -235,10 +251,13 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   Future<void> _save(ParsedSms sms, Entry? old) async {
     if (_saving) return;
     final store = StoreScope.read(context);
-    if (old == null && _category == null) {
-      HapticFeedback.mediumImpact();
-      setState(() => _tried = true);
-      return;
+    if (old == null) {
+      final noSource = _noSource(store, sms);
+      if (noSource || _category == null) {
+        HapticFeedback.mediumImpact();
+        setState(() => _tried = true);
+        return;
+      }
     }
     _saving = true;
     final entry =
@@ -254,6 +273,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           date: sms.date ?? store.now,
           note: _fullNote([sms.account]),
           ref: sms.ref,
+          source: sms.income ? null : sourceToSave(_source),
         );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
@@ -350,6 +370,14 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   List<Widget> _choices(Store store, ParsedSms sms) {
     final open = _openLoans(store, sms);
     return [
+      if (!sms.income && _as != _SaveAs.payback) ...[
+        const SizedBox(height: 14),
+        SourceField(
+          value: _source,
+          missing: _tried && sourceMissing(store, _source),
+          onPick: (v) => setState(() => _source = v),
+        ),
+      ],
       // Malipo ya mkopo hayana note
       if (_as != _SaveAs.payback) ...[
         const SizedBox(height: 14),
@@ -390,7 +418,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       const SizedBox(height: 10),
       switch (_as) {
         _SaveAs.record => CategoryPicker(
-          label: sms.income ? 'Received from' : 'Category',
+          label: sms.income ? 'Type' : 'Category',
           categories: store.categories(income: sms.income),
           selected: _category,
           missing: _tried && _category == null,
