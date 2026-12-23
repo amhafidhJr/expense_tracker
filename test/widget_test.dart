@@ -9,8 +9,7 @@ import 'package:my_expenses/store.dart';
 import 'sample.dart';
 import 'sms_parser_test.dart' as sms;
 
-// flutter test --dart-define=APP_PIN=2468
-const _right = String.fromEnvironment('APP_PIN');
+const _right = '1212';
 
 Future<void> _loadFonts() async {
   final manifest =
@@ -78,6 +77,25 @@ void main() {
     }
     await _pin(t, _right);
     expect(find.text('Recent'), findsOneWidget);
+  });
+
+  testWidgets('PIN can be changed', (t) async {
+    final store = await _start(t);
+    await _pin(t, _right);
+    await t.tap(find.byTooltip('Change PIN'));
+    await t.pumpAndSettle();
+    await _pin(t, '9999');
+    expect(find.text('Current PIN'), findsNothing);
+    await _pin(t, _right);
+    expect(find.text('New PIN'), findsOneWidget);
+    await _shot(t, '13-new-pin');
+    await _pin(t, '4680');
+    await _pin(t, '4681');
+    expect(store.isPin(_right), isTrue);
+    await _pin(t, '4680');
+    expect(find.text('Recent'), findsOneWidget);
+    expect(store.isPin('4680'), isTrue);
+    expect(store.isPin(_right), isFalse);
   });
 
   testWidgets('every tab opens', (t) async {

@@ -7,12 +7,23 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-// PIN inatoka private/pin.json wakati wa kujenga app
-const _pin = String.fromEnvironment('APP_PIN');
+const _length = 4;
 
 class PinScreen extends StatefulWidget {
-  const PinScreen({super.key, required this.onUnlock});
-  final VoidCallback onUnlock;
+  const PinScreen({
+    super.key,
+    required this.title,
+    required this.onPin,
+    this.limitTries = true,
+    this.onBack,
+  });
+
+  final String title;
+
+  /// Inarudisha maneno ya kosa, au null kama PIN imekubaliwa.
+  final String? Function(String pin) onPin;
+  final bool limitTries;
+  final VoidCallback? onBack;
 
   @override
   State<PinScreen> createState() => _PinScreenState();
@@ -31,7 +42,7 @@ class _PinScreenState extends State<PinScreen>
   int _wrong = 0;
   int _wait = 0;
   bool _busy = false;
-  bool _failed = false;
+  String? _error;
   Timer? _timer;
 
   @override
@@ -45,26 +56,25 @@ class _PinScreenState extends State<PinScreen>
     if (_busy || _wait > 0) return;
     HapticFeedback.selectionClick();
     setState(() {
-      _failed = false;
+      _error = null;
       _typed += digit;
     });
-    if (_typed.length < _pin.length) return;
+    if (_typed.length < _length) return;
 
     _busy = true;
     // Acha nukta ya mwisho ionekane
     await Future<void>.delayed(const Duration(milliseconds: 160));
     if (!mounted) return;
-    if (_typed == _pin) {
-      widget.onUnlock();
-      return;
-    }
+    final error = widget.onPin(_typed);
+    if (error == null) return;
     HapticFeedback.heavyImpact();
-    setState(() => _failed = true);
+    setState(() => _error = error);
     await _shake.forward(from: 0);
     if (!mounted) return;
     setState(() {
       _typed = '';
       _busy = false;
+      if (!widget.limitTries) return;
       _wrong++;
       if (_wrong % _maxTries == 0) _startWait();
     });
@@ -85,7 +95,7 @@ class _PinScreenState extends State<PinScreen>
 
   String get _title {
     if (_wait > 0) return 'Try again in $_wait s';
-    return _failed ? 'Wrong PIN' : 'Enter PIN';
+    return _error ?? widget.title;
   }
 
   @override
@@ -95,7 +105,8 @@ class _PinScreenState extends State<PinScreen>
       color: lightYellow,
       child: SafeArea(
         child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
+          builder: (context, box) => _withBack(
+            SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Padding(
@@ -107,10 +118,30 @@ class _PinScreenState extends State<PinScreen>
               ),
             ),
           ),
+          ),
         ),
       ),
     ),
   );
+
+  Widget _withBack(Widget body) {
+    final back = widget.onBack;
+    if (back == null) return body;
+    return Stack(
+      children: [
+        Positioned.fill(child: body),
+        Positioned(
+          left: 4,
+          top: 8,
+          child: IconButton(
+            tooltip: 'Back',
+            onPressed: back,
+            icon: const Icon(Icons.arrow_back),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _head(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 32),
@@ -143,11 +174,11 @@ class _PinScreenState extends State<PinScreen>
             child: child,
           ),
           child: Semantics(
-            label: '${_typed.length} of ${_pin.length} digits entered',
+            label: '${_typed.length} of $_length digits entered',
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < _pin.length; i++)
+                for (var i = 0; i < _length; i++)
                   _Dot(filled: i < _typed.length),
               ],
             ),

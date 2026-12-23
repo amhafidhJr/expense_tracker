@@ -62,6 +62,16 @@ void main() {
     expect(b.categoryExists('clothes'), isTrue);
   });
 
+  test('new PIN survives a restart and stays out of backups', () async {
+    final a = Store(dir: dir);
+    expect(a.isPin('1212'), isTrue);
+    await a.setPin('4680');
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.isPin('4680'), isTrue);
+    expect(b.exportJson().contains('4680'), isFalse);
+  });
+
   test('a damaged file falls back to the previous one', () async {
     final a = Store(dir: dir);
     await a.save(sampleEntries[0]);
