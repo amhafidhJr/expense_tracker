@@ -8,7 +8,7 @@ Every push to `main` builds a new APK. Open **Releases** on this repository and 
 
 ## PIN
 
-The first PIN is 1212. Change it with the lock icon on Home. The PIN is kept on the phone only. There is no way to recover a forgotten PIN.
+The first PIN is 1212. Change it in Settings. The PIN is kept on the phone only. There is no way to recover a forgotten PIN.
 
 ## Signing key
 

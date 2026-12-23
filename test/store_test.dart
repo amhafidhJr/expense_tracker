@@ -72,6 +72,32 @@ void main() {
     expect(b.exportJson().contains('4680'), isFalse);
   });
 
+  test('delete all leaves nothing on the phone except the PIN', () async {
+    final a = Store(dir: dir);
+    await a.setPin('4680');
+    await a.setLockMinutes(5);
+    for (final e in sampleEntries) {
+      a.save(e);
+    }
+    await a.addCategory('Clothes');
+    await a.createBackup();
+    await a.deleteAll(backups: false);
+    expect(a.backups, hasLength(1));
+    await a.deleteAll(backups: true);
+    expect(a.backups, isEmpty);
+    await for (final f in dir.list(recursive: true)) {
+      if (f is File) {
+        expect(await f.readAsString(), isNot(contains('City Supermarket')));
+      }
+    }
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.entries, isEmpty);
+    expect(b.hasOwnCategories, isFalse);
+    expect(b.isPin('4680'), isTrue);
+    expect(b.lockMinutes, 5);
+  });
+
   test('a damaged file falls back to the previous one', () async {
     final a = Store(dir: dir);
     await a.save(sampleEntries[0]);

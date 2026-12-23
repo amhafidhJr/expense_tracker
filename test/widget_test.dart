@@ -31,6 +31,13 @@ Future<void> _pin(WidgetTester t, String pin) async {
   await t.pumpAndSettle();
 }
 
+Future<void> _done(WidgetTester t, String title) async {
+  await t.pumpAndSettle();
+  expect(find.text(title), findsOneWidget);
+  await t.tap(find.text('Done'));
+  await t.pumpAndSettle();
+}
+
 Future<void> _shot(WidgetTester t, String name) async {
   await t.pumpAndSettle();
   await expectLater(
@@ -82,7 +89,9 @@ void main() {
   testWidgets('PIN can be changed', (t) async {
     final store = await _start(t);
     await _pin(t, _right);
-    await t.tap(find.byTooltip('Change PIN'));
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Change PIN'));
     await t.pumpAndSettle();
     await _pin(t, '9999');
     expect(find.text('Current PIN'), findsNothing);
@@ -93,7 +102,8 @@ void main() {
     await _pin(t, '4681');
     expect(store.isPin(_right), isTrue);
     await _pin(t, '4680');
-    expect(find.text('Recent'), findsOneWidget);
+    await _done(t, 'PIN changed');
+    expect(find.text('Settings'), findsOneWidget);
     expect(store.isPin('4680'), isTrue);
     expect(store.isPin(_right), isFalse);
   });
@@ -111,8 +121,10 @@ void main() {
     await _shot(t, '09-table');
     await t.tap(find.text('Home'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Backup'));
-    await _shot(t, '10-backup');
+    await t.tap(find.byTooltip('Settings'));
+    await _shot(t, '10-settings');
+    await t.tap(find.text('Backup and restore'));
+    await _shot(t, '14-backup');
   });
 
   testWidgets('pasted SMS is saved once', (t) async {
@@ -134,7 +146,8 @@ void main() {
     await t.tap(find.text('Food'));
     await _shot(t, '03-paste-sms');
     await t.tap(find.text('Save expense'));
-    await t.pumpAndSettle();
+    await _shot(t, '15-saved');
+    await _done(t, 'Expense saved');
     expect(store.entries.single.total, 8300000);
 
     // SMS ya pili ya malipo hayo hayo
@@ -160,7 +173,7 @@ void main() {
     await _shot(t, '05-cash');
     expect(find.text('30,000'), findsOneWidget);
     await t.tap(find.text('Save expense'));
-    await t.pumpAndSettle();
+    await _done(t, 'Expense saved');
     expect(store.entries.single.amount, 3000000);
 
     await t.tap(find.text('Income'));
@@ -168,8 +181,54 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), '1200000');
     await t.tap(find.text('Salary'));
     await t.tap(find.text('Save income'));
-    await t.pumpAndSettle();
+    await _done(t, 'Income saved');
     expect(store.report(DateTime(2026, 12)).balance, 117000000);
+  });
+
+  testWidgets('delete all data asks first, then clears', (t) async {
+    final store = await _start(t);
+    await store.addCategory('Clothes');
+    await _pin(t, _right);
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete all data'));
+    await _shot(t, '16-delete-all');
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(store.entries, isNotEmpty);
+
+    await t.tap(find.text('Delete all data'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await _done(t, 'All data deleted');
+    expect(store.entries, isEmpty);
+    expect(store.hasOwnCategories, isFalse);
+    expect(store.isPin(_right), isTrue);
+  });
+
+  testWidgets('swipe deletes only after the modal', (t) async {
+    final store = await _start(t);
+    final count = store.entries.length;
+    await _pin(t, _right);
+    await t.tap(find.text('Records'));
+    await t.pumpAndSettle();
+    await t.drag(find.text('Lunch'), const Offset(-400, 0));
+    await t.pumpAndSettle();
+    expect(store.entries.length, count);
+    await t.tap(find.text('Delete'));
+    await _done(t, 'Record deleted');
+    expect(store.entries.length, count - 1);
+    expect(find.text('Lunch'), findsNothing);
+  });
+
+  testWidgets('the add button opens every form', (t) async {
+    await _start(t);
+    await _pin(t, _right);
+    await t.tap(find.byTooltip('Add record'));
+    await _shot(t, '17-add');
+    await t.tap(find.text('New income'));
+    await t.pumpAndSettle();
+    expect(find.text('Save income'), findsOneWidget);
   });
 
   testWidgets('small phone with large text does not overflow', (t) async {
