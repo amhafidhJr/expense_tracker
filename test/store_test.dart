@@ -134,6 +134,58 @@ void main() {
     expect(old.loans, isEmpty);
   });
 
+  test('to pay counts only after paying', () async {
+    final store = await sampleStore();
+    for (final t in sampleToPay) {
+      await store.saveToPay(t);
+    }
+    expect(store.toPay.map((t) => t.id), ['t1', 't2', 't3', 't4']);
+    final month = DateTime(2026, 12);
+    final before = store.report(month).spent;
+    Entry paid(ToPay t) => Entry(
+      id: 'paid-${t.id}',
+      income: false,
+      amount: t.amount,
+      name: t.name,
+      categoryId: t.categoryId,
+      date: store.now,
+    );
+    await store.payItem(store.toPay[0], paid(store.toPay[0]));
+    expect(store.report(month).spent, before + 3500000);
+    expect(store.toPay.length, 3);
+    // Cha kila mwezi kinabaki, tarehe inasogea
+    await store.payItem(store.toPay[0], paid(store.toPay[0]));
+    expect(store.toPay.length, 3);
+    expect(
+      store.toPay.firstWhere((t) => t.id == 't2').due,
+      DateTime(2027, 2, 2),
+    );
+    await store.deleteCategory('family');
+    expect(
+      store.toPay.firstWhere((t) => t.id == 't3').categoryId,
+      otherExpense,
+    );
+    final back = Store.readJson(store.exportJson());
+    expect(back.toPay.length, 3);
+    expect(back.toPay.firstWhere((t) => t.id == 't2').monthlyDay, 2);
+  });
+
+  test('day 31 returns after a short month', () {
+    var t = ToPay(
+      id: 'a',
+      name: 'Rent',
+      categoryId: 'rent',
+      due: DateTime(2027, 1, 31),
+      monthlyDay: 31,
+    );
+    t = t.nextMonth(DateTime(2027, 1, 31));
+    expect(t.due, DateTime(2027, 2, 28));
+    t = t.nextMonth(DateTime(2027, 2, 28));
+    expect(t.due, DateTime(2027, 3, 31));
+    final dec = t.copyWith(due: DateTime(2027, 12, 31));
+    expect(dec.nextMonth(DateTime(2027, 12, 31)).due, DateTime(2028, 1, 31));
+  });
+
   test('a damaged file falls back to the previous one', () async {
     final a = Store(dir: dir);
     await a.save(sampleEntries[0]);

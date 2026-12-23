@@ -50,6 +50,7 @@ Future<Store> _start(
   WidgetTester t, {
   bool empty = false,
   bool loans = false,
+  bool toPay = false,
 }) async {
   t.view.physicalSize = const Size(780, 1688);
   t.view.devicePixelRatio = 2;
@@ -57,6 +58,11 @@ Future<Store> _start(
   final store = empty
       ? Store(clock: () => DateTime(2026, 12, 23, 15))
       : await sampleStore();
+  if (toPay) {
+    for (final p in sampleToPay) {
+      await store.saveToPay(p);
+    }
+  }
   if (loans) {
     for (final l in sampleLoans) {
       await store.saveLoan(l);
@@ -71,7 +77,7 @@ void main() {
   setUpAll(_loadFonts);
 
   testWidgets('wrong PIN stays locked, right PIN opens', (t) async {
-    await _start(t, loans: true);
+    await _start(t, loans: true, toPay: true);
     await _shot(t, '01-pin');
     await _pin(t, '1111');
     expect(find.text('Recent'), findsNothing);
@@ -297,6 +303,73 @@ void main() {
     await _done(t, 'Payment saved');
     expect(store.loans.single.left, 33300000);
     expect(store.report(DateTime(2026, 12)).received, 0);
+  });
+
+  testWidgets('tick asks, not yet keeps it, paid records it', (t) async {
+    final store = await _start(t, toPay: true);
+    final count = store.entries.length;
+    await _pin(t, _right);
+    await t.tap(find.text('See all 4'));
+    await _shot(t, '24-to-pay');
+    Finder box(String name) => find.bySemanticsLabel('Paid $name');
+    final semantics = t.ensureSemantics();
+    await t.tap(box('Internet bundle'));
+    await _shot(t, '25-did-you-pay');
+    await t.tap(find.text('Not yet'));
+    await t.pumpAndSettle();
+    expect(store.entries.length, count);
+    expect(store.toPay.length, 4);
+
+    await t.tap(box('Internet bundle'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '36000');
+    await t.tap(find.text('Mobile money'));
+    await t.tap(find.text('Yes, paid'));
+    await _done(t, 'Expense saved');
+    expect(find.text('Internet bundle'), findsNothing);
+    expect(store.entries.first.amount, 3600000);
+    expect(store.entries.first.method, 'Mobile money');
+
+    // Bila kiasi haiwezi kurekodiwa
+    await t.tap(box('New shoes'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Yes, paid'));
+    await t.pumpAndSettle();
+    expect(find.text('Write the amount you paid'), findsOneWidget);
+    await t.tap(find.text('Not yet'));
+    await t.pumpAndSettle();
+    expect(store.entries.length, count + 1);
+    semantics.dispose();
+  });
+
+  testWidgets('add to the list, then pay it by SMS', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    await t.tap(find.text('Add something to pay'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '83000');
+    await t.enterText(find.byType(TextField).at(1), 'Shop');
+    await t.tap(find.text('Food'));
+    await t.ensureVisible(find.text('Every month'));
+    await t.tap(find.text('Every month'));
+    await _shot(t, '26-add-to-list');
+    await t.tap(find.text('Save'));
+    await _done(t, 'Added to your list');
+    expect(store.toPay.single.monthlyDay, 23);
+    expect(store.entries, isEmpty);
+
+    await t.tap(find.text('SMS'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), sms.lipaAccepted);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('From my to pay list'));
+    await t.tap(find.text('From my to pay list'));
+    await _shot(t, '27-sms-to-pay');
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.entries.single.name, 'Shop');
+    expect(store.entries.single.ref, '12231726C6');
+    expect(store.toPay.single.due, DateTime(2027, 1, 23));
   });
 
   testWidgets('delete all data asks first, then clears', (t) async {

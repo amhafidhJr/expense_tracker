@@ -92,3 +92,29 @@ final sampleLoans = [
     ],
   ),
 ];
+
+final sampleToPay = [
+  const ToPay(id: 't4', name: 'New shoes', categoryId: 'other'),
+  ToPay(
+    id: 't3',
+    name: 'School fees',
+    categoryId: 'family',
+    amount: 10000000,
+    due: DateTime(2027, 1, 10),
+  ),
+  ToPay(
+    id: 't2',
+    name: 'January rent',
+    categoryId: 'rent',
+    amount: 30000000,
+    due: DateTime(2027, 1, 2),
+    monthlyDay: 2,
+  ),
+  ToPay(
+    id: 't1',
+    name: 'Internet bundle',
+    categoryId: 'bills',
+    amount: 3500000,
+    due: DateTime(2026, 12, 20),
+  ),
+];

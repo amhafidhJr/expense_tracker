@@ -9,7 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'entry_form.dart';
 
-enum _SaveAs { record, loan, payback }
+enum _SaveAs { record, toPay, loan, payback }
 
 class PasteSmsScreen extends StatefulWidget {
   const PasteSmsScreen({super.key});
@@ -25,6 +25,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   String? _category;
   _SaveAs _as = _SaveAs.record;
   String? _loanId;
+  String? _toPayId;
   DateTime? _due;
   bool _tried = false;
   bool _saving = false;
@@ -64,6 +65,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     _tried = false;
     _as = _SaveAs.record;
     _loanId = null;
+    _toPayId = null;
     _due = null;
     final sms = _sms;
     _category = sms == null
@@ -91,6 +93,15 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   void _pickAs(Store store, ParsedSms sms, _SaveAs as) => setState(() {
     _as = as;
     _tried = false;
+    if (as == _SaveAs.toPay) {
+      // Kiasi sawa au kimoja tu: kichague chenyewe
+      final same = store.toPay.where((t) => t.amount == sms.amount);
+      if (same.isNotEmpty) {
+        _toPayId = same.first.id;
+      } else if (store.toPay.length == 1) {
+        _toPayId = store.toPay.single.id;
+      }
+    }
     if (as != _SaveAs.payback) return;
     final open = _openLoans(store, sms);
     final words = sms.name.toLowerCase().split(' ');
@@ -102,6 +113,45 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       }
     }
   });
+
+  Future<void> _saveToPay(ParsedSms sms) async {
+    if (_saving) return;
+    final store = StoreScope.read(context);
+    final found = store.toPay.where((t) => t.id == _toPayId);
+    if (found.isEmpty) {
+      await showAlert(context, 'Choose what you paid');
+      return;
+    }
+    final item = found.first;
+    final entry = Entry(
+      id: store.newId(),
+      income: false,
+      amount: sms.amount,
+      fee: sms.fee ?? 0,
+      name: item.name,
+      categoryId: item.categoryId,
+      method: 'SMS',
+      date: sms.date ?? store.now,
+      note: [
+        item.note,
+        sms.name,
+        sms.account,
+      ].where((s) => s.isNotEmpty).join(', '),
+      ref: sms.ref,
+    );
+    _saving = true;
+    final ok = await trySave(context, store.payItem(item, entry));
+    if (!mounted) return;
+    if (ok) {
+      await showSuccess(
+        context,
+        'Expense saved',
+        '${item.name}, TSh ${money(entry.total)}',
+      );
+    }
+    _saving = false;
+    if (ok && mounted) _next();
+  }
 
   Future<void> _saveLoan(ParsedSms sms) async {
     if (_saving) return;
@@ -307,6 +357,8 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
             sms.income ? 'Income' : 'Expense',
             Icons.receipt_long_outlined,
           ),
+          if (!sms.income && store.toPay.isNotEmpty)
+            (_SaveAs.toPay, 'From my to pay list', Icons.checklist),
           (
             _SaveAs.loan,
             sms.income ? 'Loan I took' : 'Loan I gave',
@@ -328,6 +380,19 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           selected: _category,
           missing: _tried && _category == null,
           onPick: (id) => setState(() => _category = id),
+        ),
+        _SaveAs.toPay => ChoiceRow<String>(
+          label: 'What did you pay',
+          selected: _toPayId,
+          onPick: (id) => setState(() => _toPayId = id),
+          options: [
+            for (final t in store.toPay)
+              (
+                t.id,
+                t.amount == 0 ? t.name : '${t.name}, ${money(t.amount)}',
+                Icons.check_box_outline_blank,
+              ),
+          ],
         ),
         _SaveAs.loan => DateField(
           label: 'Pay back by',
@@ -367,6 +432,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
         case _SaveAs.record:
           label = sms.income ? 'Save income' : 'Save expense';
           action = () => _save(sms, null);
+        case _SaveAs.toPay:
+          label = 'Save expense';
+          action = () => _saveToPay(sms);
         case _SaveAs.loan:
           label = 'Save loan';
           action = () => _saveLoan(sms);

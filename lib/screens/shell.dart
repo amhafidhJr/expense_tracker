@@ -9,6 +9,7 @@ import 'loans.dart';
 import 'paste_sms.dart';
 import 'records.dart';
 import 'reports.dart';
+import 'to_pay_form.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -42,6 +43,7 @@ class _ShellState extends State<Shell> {
               ),
               (Icons.south_west, 'New income', EntryFormScreen(income: true)),
               (Icons.swap_horiz, 'New loan', LoanFormScreen()),
+              (Icons.checklist, 'Something to pay', ToPayFormScreen()),
             ])
               ListTile(
                 leading: RoundIcon(icon),
