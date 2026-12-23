@@ -46,13 +46,22 @@ Future<void> _shot(WidgetTester t, String name) async {
   );
 }
 
-Future<Store> _start(WidgetTester t, {bool empty = false}) async {
+Future<Store> _start(
+  WidgetTester t, {
+  bool empty = false,
+  bool loans = false,
+}) async {
   t.view.physicalSize = const Size(780, 1688);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   final store = empty
       ? Store(clock: () => DateTime(2026, 12, 23, 15))
       : await sampleStore();
+  if (loans) {
+    for (final l in sampleLoans) {
+      await store.saveLoan(l);
+    }
+  }
   await t.pumpWidget(MyExpensesApp(store: store));
   await t.pumpAndSettle();
   return store;
@@ -62,13 +71,17 @@ void main() {
   setUpAll(_loadFonts);
 
   testWidgets('wrong PIN stays locked, right PIN opens', (t) async {
-    await _start(t);
+    await _start(t, loans: true);
     await _shot(t, '01-pin');
     await _pin(t, '1111');
     expect(find.text('Recent'), findsNothing);
     await _pin(t, _right);
     expect(find.text('Recent'), findsOneWidget);
-    expect(find.text('638,500'), findsOneWidget);
+    expect(find.text('1,450,000'), findsOneWidget);
+    expect(find.text('811,500'), findsOneWidget);
+    expect(find.text('638,500'), findsNothing);
+    expect(find.text('37%'), findsOneWidget);
+    expect(find.text('110,000'), findsOneWidget);
     await _shot(t, '02-home');
   });
 
@@ -113,8 +126,6 @@ void main() {
     await _pin(t, _right);
     await t.tap(find.text('Records'));
     await _shot(t, '06-records');
-    await t.tap(find.text('Categories'));
-    await _shot(t, '07-categories');
     await t.tap(find.text('Reports'));
     await _shot(t, '08-charts');
     await t.tap(find.text('Table'));
@@ -123,6 +134,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Settings'));
     await _shot(t, '10-settings');
+    await t.tap(find.text('Categories'));
+    await _shot(t, '07-categories');
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Backup and restore'));
     await _shot(t, '14-backup');
   });
@@ -131,7 +146,7 @@ void main() {
     final store = await _start(t, empty: true);
     await _pin(t, _right);
     await _shot(t, '11-empty');
-    await t.tap(find.text('Paste SMS'));
+    await t.tap(find.text('SMS'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), sms.lipaAccepted);
     await t.pumpAndSettle();
@@ -151,7 +166,7 @@ void main() {
     expect(store.entries.single.total, 8300000);
 
     // SMS ya pili ya malipo hayo hayo
-    await t.tap(find.text('Paste SMS'));
+    await t.tap(find.text('SMS'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), sms.lipaConfirmed);
     await t.pumpAndSettle();
@@ -182,7 +197,106 @@ void main() {
     await t.tap(find.text('Salary'));
     await t.tap(find.text('Save income'));
     await _done(t, 'Income saved');
-    expect(store.report(DateTime(2026, 12)).balance, 117000000);
+    expect(store.report(DateTime(2026, 12)).received, 120000000);
+    expect(store.report(DateTime(2026, 12)).spent, 3000000);
+  });
+
+  testWidgets('give a loan by hand, then get paid in parts', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    await t.tap(find.text('Loan'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '100000');
+    await t.tap(find.text('Save loan'));
+    await t.pumpAndSettle();
+    expect(find.text('Write the name of the person'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(1), 'Juma');
+    await t.tap(find.text('Mobile money'));
+    await _shot(t, '20-new-loan');
+    await t.tap(find.text('Save loan'));
+    await _done(t, 'Loan saved');
+    expect(store.loans.single.given, isTrue);
+    expect(store.report(DateTime(2026, 12)).spent, 0);
+
+    await t.tap(find.text('Loans'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Juma'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add payment'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '150000');
+    await t.tap(find.text('Save payment'));
+    await t.pumpAndSettle();
+    expect(find.text('Only 100,000 is left'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '40000');
+    await _shot(t, '21-payment');
+    await t.tap(find.text('Save payment'));
+    await _done(t, 'Payment saved');
+    expect(store.loans.single.left, 6000000);
+    await t.tap(find.text('Add payment'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save payment'));
+    await _done(t, 'Loan fully paid');
+    expect(store.loans.single.done, isTrue);
+    expect(find.text('Add payment'), findsNothing);
+    expect(store.report(DateTime(2026, 12)).received, 0);
+  });
+
+  testWidgets('loan screens, delete payment and loan', (t) async {
+    final store = await _start(t, loans: true);
+    await _pin(t, _right);
+    await t.tap(find.text('Loans'));
+    await _shot(t, '19-loans');
+    await t.tap(find.text('Juma'));
+    await _shot(t, '22-loan-details');
+    await t.tap(find.byTooltip('Delete payment').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await _done(t, 'Payment deleted');
+    expect(store.findLoan('l-juma')!.left, 7500000);
+    await t.tap(find.byTooltip('Delete loan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await _done(t, 'Loan deleted');
+    expect(store.findLoan('l-juma'), isNull);
+    expect(find.text('I borrowed'), findsOneWidget);
+  });
+
+  testWidgets('SMS can be a loan and a payment', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    Future<void> paste(String text) async {
+      await t.tap(find.text('SMS'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), text);
+      await t.pumpAndSettle();
+    }
+
+    await paste(sms.sentAccepted.replaceFirst(': FREE', ': TZS 1,500.00'));
+    expect(find.text('Paying back my loan'), findsNothing);
+    await t.ensureVisible(find.text('Loan I gave'));
+    await t.tap(find.text('Loan I gave'));
+    await _shot(t, '23-sms-loan');
+    await t.tap(find.text('Save loan'));
+    await _done(t, 'Loan saved');
+    expect(store.loans.single.person, 'Daudi Moshi');
+    expect(store.loans.single.amount, 43300000);
+    // Makato tu ndiyo matumizi
+    expect(store.report(DateTime(2026, 12)).spent, 150000);
+
+    await paste(sms.sentConfirmed);
+    expect(find.text('Already saved'), findsOneWidget);
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+
+    await paste(sms.received);
+    await t.ensureVisible(find.text('Paid back to me'));
+    await t.tap(find.text('Paid back to me'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save payment'));
+    await _done(t, 'Payment saved');
+    expect(store.loans.single.left, 33300000);
+    expect(store.report(DateTime(2026, 12)).received, 0);
   });
 
   testWidgets('delete all data asks first, then clears', (t) async {
@@ -271,7 +385,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     await t.pumpAndSettle();
-    for (final tab in ['Records', 'Categories', 'Reports']) {
+    for (final tab in ['Records', 'Loans', 'Reports']) {
       await t.tap(find.text(tab));
       await t.pumpAndSettle();
     }

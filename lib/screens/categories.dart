@@ -71,9 +71,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final list = store.categories(income: false);
-    return Column(
+    return Scaffold(
+      body: Column(
       children: [
-        const YellowTop(child: TopBar('Categories')),
+        const YellowTop(child: TopBar('Categories', back: true)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Row(
@@ -126,6 +127,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           ),
         ),
       ],
+    ),
     );
   }
 

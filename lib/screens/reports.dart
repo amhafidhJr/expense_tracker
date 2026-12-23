@@ -101,19 +101,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             width: double.infinity,
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                minimumSize: const Size(64, 42),
-                backgroundColor: Colors.white,
-                foregroundColor: black,
-                selectedBackgroundColor: black,
-                selectedForegroundColor: yellow,
-                side: const BorderSide(color: black, width: 1.2),
-                textStyle: const TextStyle(
-                  fontFamily: 'Roboto',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              style: segmentStyle,
               segments: const [
                 ButtonSegment(
                   value: false,

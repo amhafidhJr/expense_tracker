@@ -25,7 +25,7 @@ const _logo =
 
 Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
   Future<pw.Font> font(String name) async =>
-      pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$name.ttf'));
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Jakarta-$name.ttf'));
   final doc = pw.Document(
     title: 'Expense report',
     theme: pw.ThemeData.withFont(
@@ -78,9 +78,7 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
           children: [
             _tile('Received', r.received, bold),
             pw.SizedBox(width: 10),
-            _tile('Spent', r.spent, bold),
-            pw.SizedBox(width: 10),
-            _tile('Balance', r.balance, bold, dark: true),
+            _tile('Spent', r.spent, bold, dark: true),
           ],
         ),
         if (r.byCategory.isNotEmpty) heading('Spent by category'),

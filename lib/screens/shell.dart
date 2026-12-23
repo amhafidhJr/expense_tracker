@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
-import 'categories.dart';
 import 'entry_form.dart';
 import 'home.dart';
+import 'loan_form.dart';
+import 'loans.dart';
 import 'paste_sms.dart';
 import 'records.dart';
 import 'reports.dart';
@@ -40,6 +41,7 @@ class _ShellState extends State<Shell> {
                 EntryFormScreen(income: false),
               ),
               (Icons.south_west, 'New income', EntryFormScreen(income: true)),
+              (Icons.swap_horiz, 'New loan', LoanFormScreen()),
             ])
               ListTile(
                 leading: RoundIcon(icon),
@@ -57,10 +59,10 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final page = switch (_tab) {
-      0 => HomeScreen(onSeeAll: () => _go(1)),
+      0 => HomeScreen(onSeeAll: () => _go(1), onLoans: () => _go(2)),
       1 => const RecordsScreen(),
-      2 => const ReportsScreen(),
-      _ => const CategoriesScreen(),
+      2 => const LoansScreen(),
+      _ => const ReportsScreen(),
     };
     return PopScope(
       canPop: _tab == 0,
@@ -126,13 +128,13 @@ class _BottomBar extends StatelessWidget {
                     'Records',
                   ),
                   _AddButton(onTap: onAdd),
+                  item(2, Icons.swap_horiz, Icons.swap_horiz, 'Loans'),
                   item(
-                    2,
+                    3,
                     Icons.insert_chart_outlined,
                     Icons.insert_chart,
                     'Reports',
                   ),
-                  item(3, Icons.sell_outlined, Icons.sell, 'Categories'),
                 ],
               ),
             ),
