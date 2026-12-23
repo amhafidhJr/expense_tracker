@@ -350,6 +350,17 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   List<Widget> _choices(Store store, ParsedSms sms) {
     final open = _openLoans(store, sms);
     return [
+      // Malipo ya mkopo hayana note
+      if (_as != _SaveAs.payback) ...[
+        const SizedBox(height: 14),
+        LabeledField(
+          label: 'Note',
+          child: TextField(
+            controller: _note,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
       const SizedBox(height: 14),
       ChoiceRow<_SaveAs>(
         label: 'Save as',
@@ -474,31 +485,31 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
         key: const ValueKey('none'),
         width: double.infinity,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'No amount found in this SMS.',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pushReplacement(
-              SlideRoute<void>(const EntryFormScreen(income: false)),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'No amount found in this SMS.',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: black,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(48, 48),
-            ),
-            child: const Text(
-              'Write it myself',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                fontWeight: FontWeight.w700,
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                SlideRoute<void>(const EntryFormScreen(income: false)),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: black,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(48, 48),
+              ),
+              child: const Text(
+                'Write it myself',
+                style: TextStyle(
+                  decoration: TextDecoration.underline,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       );
     }
     final fee = sms.income ? 0 : (sms.fee ?? 0);
