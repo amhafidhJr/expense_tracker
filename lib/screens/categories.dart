@@ -27,14 +27,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     if (store.categoryExists(name)) {
-      showMessage(context, '$name is already there.');
+      await showAlert(context, '$name is already there');
       return;
     }
     final ok = await trySave(context, store.addCategory(name));
     if (!ok || !mounted) return;
     _name.clear();
     FocusScope.of(context).unfocus();
-    showSaved(context);
+    await showSuccess(context, 'Category added', name);
   }
 
   Future<void> _rename(Category c) async {
@@ -45,10 +45,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
     if (name == null || name.isEmpty || !mounted) return;
     if (store.categoryExists(name, exceptId: c.id)) {
-      showMessage(context, '$name is already there.');
+      await showAlert(context, '$name is already there');
       return;
     }
-    await trySave(context, store.renameCategory(c.id, name));
+    final ok = await trySave(context, store.renameCategory(c.id, name));
+    if (ok && mounted) await showSuccess(context, 'Category renamed', name);
   }
 
   Future<void> _delete(Category c, int count) async {
@@ -62,7 +63,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       action: 'Delete',
     );
     if (!yes || !mounted) return;
-    await trySave(context, store.deleteCategory(c.id));
+    final ok = await trySave(context, store.deleteCategory(c.id));
+    if (ok && mounted) await showSuccess(context, 'Category deleted', c.name);
   }
 
   @override
@@ -73,7 +75,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       children: [
         const YellowTop(child: TopBar('Categories')),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -94,10 +96,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 child: FilledButton.icon(
                   onPressed: _add,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 52),
+                    minimumSize: const Size(64, 46),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                   ),
-                  icon: const Icon(Icons.add, size: 20),
+                  icon: const Icon(Icons.add, size: 18),
                   label: const Text('Add'),
                 ),
               ),
@@ -106,10 +108,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 8, 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
-              for (final (i, c) in list.indexed)
-                FadeIn(key: ValueKey(c.id), index: i, child: _tile(store, c)),
+              AppCard(
+                child: Column(
+                  children: [
+                    for (final (i, c) in list.indexed)
+                      FadeIn(
+                        key: ValueKey(c.id),
+                        index: i,
+                        child: _tile(store, c, last: i == list.length - 1),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -117,19 +129,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
-  Widget _tile(Store store, Category c) {
+  Widget _tile(Store store, Category c, {required bool last}) {
     final mine = store.entries.where((e) => e.categoryId == c.id);
     final count = mine.length;
     final total = mine.fold(0, (sum, e) => sum + e.total);
     return Container(
-      constraints: const BoxConstraints(minHeight: 66),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: line)),
+      constraints: const BoxConstraints(minHeight: 54),
+      margin: const EdgeInsets.only(left: 14),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: line)),
       ),
       child: Row(
         children: [
           RoundIcon(iconFor(c.icon)),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,13 +152,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 Text(
                   count == 1 ? '1 record' : '$count records',
-                  style: const TextStyle(fontSize: 13, color: grey),
+                  style: const TextStyle(fontSize: 12, color: grey),
                 ),
               ],
             ),
@@ -153,7 +166,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           Text(
             money(total),
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
               fontFeatures: figures,
             ),
@@ -163,6 +176,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           else
             PopupMenuButton<String>(
               tooltip: 'Edit ${c.name}',
+              iconSize: 18,
               onSelected: (v) => v == 'rename' ? _rename(c) : _delete(c, count),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'rename', child: Text('Rename')),
@@ -195,9 +209,10 @@ class _RenameDialogState extends State<_RenameDialog> {
   void _done() => Navigator.pop(context, _name.text.trim());
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Rename category'),
-    content: TextField(
+  Widget build(BuildContext context) => ModalCard(
+    icon: Icons.edit_outlined,
+    title: 'Rename category',
+    extra: TextField(
       controller: _name,
       autofocus: true,
       maxLength: 24,
@@ -206,16 +221,11 @@ class _RenameDialogState extends State<_RenameDialog> {
       decoration: const InputDecoration(counterText: ''),
     ),
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: () => Navigator.pop(context),
-        style: TextButton.styleFrom(foregroundColor: black),
         child: const Text('Cancel'),
       ),
-      FilledButton(
-        onPressed: _done,
-        style: FilledButton.styleFrom(minimumSize: const Size(64, 46)),
-        child: const Text('Save'),
-      ),
+      FilledButton(onPressed: _done, child: const Text('Save')),
     ],
   );
 }

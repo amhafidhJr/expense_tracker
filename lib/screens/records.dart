@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../format.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -37,19 +38,79 @@ class _RecordsScreenState extends State<RecordsScreen> {
         .contains(q);
   }
 
-  void _delete(Store store, Entry e) {
-    trySave(context, store.delete(e.id));
-    showMessage(
+  Future<void> _delete(Store store, Entry e) async {
+    final yes = await confirm(
       context,
-      'Record deleted',
-      action: SnackBarAction(label: 'Undo', onPressed: () => store.save(e)),
+      title: 'Delete record?',
+      text: 'TSh ${money(e.total)}${e.name.isEmpty ? '' : ', ${e.name}'}',
+      action: 'Delete',
     );
+    if (!yes || !mounted) return;
+    final ok = await trySave(context, store.delete(e.id));
+    if (ok && mounted) await showSuccess(context, 'Record deleted');
   }
+
+  String _dayName(DateTime day, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    if (day == today) return 'Today';
+    if (day == DateTime(now.year, now.month, now.day - 1)) return 'Yesterday';
+    return fullDay(day);
+  }
+
+  // Rekodi za siku moja zinakaa kwenye kadi moja
+  List<(DateTime, List<Entry>)> _byDay(List<Entry> list) {
+    final days = <(DateTime, List<Entry>)>[];
+    for (final e in list) {
+      final day = DateTime(e.date.year, e.date.month, e.date.day);
+      if (days.isEmpty || days.last.$1 != day) days.add((day, []));
+      days.last.$2.add(e);
+    }
+    return days;
+  }
+
+  Widget _day(Store store, DateTime day, List<Entry> list) => Column(
+    children: [
+      SectionTitle(_dayName(day, store.now)),
+      AppCard(
+        child: Column(
+          children: [
+            for (final (i, e) in list.indexed)
+              Dismissible(
+                key: ValueKey(e.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  color: black,
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 18),
+                  child: const Icon(Icons.delete_outline, color: yellow),
+                ),
+                // Ufutaji unafanywa na modal, si kwa kutelezesha
+                confirmDismiss: (_) async {
+                  await _delete(store, e);
+                  return false;
+                },
+                child: EntryTile(
+                  e,
+                  showDate: false,
+                  last: i == list.length - 1,
+                  onTap: () => openPage(
+                    context,
+                    EntryFormScreen(income: e.income, entry: e),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final list = store.entries.where((e) => _matches(store, e)).toList();
+    final days = _byDay(
+      store.entries.where((e) => _matches(store, e)).toList(),
+    );
     return Column(
       children: [
         YellowTop(
@@ -72,25 +133,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
           curve: Curves.easeOutCubic,
           child: _searching
               ? Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: TextField(
                     controller: _query,
                     autofocus: true,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       hintText: 'Search',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: Icon(Icons.search, size: 18),
                     ),
                   ),
                 )
               : const SizedBox(width: double.infinity),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Wrap(
-              spacing: 8,
+              spacing: 6,
               children: [
                 for (final (show, label) in const [
                   (_Show.all, 'All'),
@@ -107,38 +168,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
           ),
         ),
         Expanded(
-          child: list.isEmpty
+          child: days.isEmpty
               ? const Align(
                   alignment: Alignment.topCenter,
                   child: EmptyNote('No records'),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) {
-                    final e = list[i];
-                    return Dismissible(
-                      key: ValueKey(e.id),
-                      direction: DismissDirection.endToStart,
-                      background: Container(
-                        color: black,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 20),
-                        child: const Icon(Icons.delete_outline, color: yellow),
-                      ),
-                      onDismissed: (_) => _delete(store, e),
-                      child: FadeIn(
-                        index: i,
-                        child: EntryTile(
-                          e,
-                          onTap: () => openPage(
-                            context,
-                            EntryFormScreen(income: e.income, entry: e),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: days.length,
+                  itemBuilder: (context, i) => FadeIn(
+                    key: ValueKey(days[i].$1),
+                    index: i,
+                    child: _day(store, days[i].$1, days[i].$2),
+                  ),
                 ),
         ),
       ],

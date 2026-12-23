@@ -36,8 +36,8 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   Future<void> _save(Store store, String pin) async {
     final ok = await trySave(context, store.setPin(pin));
     if (!mounted) return;
-    if (ok) showSaved(context);
-    Navigator.pop(context);
+    if (ok) await showSuccess(context, 'PIN changed');
+    if (mounted) Navigator.pop(context);
   }
 
   @override

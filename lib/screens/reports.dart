@@ -52,7 +52,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         onLayout: (_) => buildReportPdf(store, report),
       );
     } catch (_) {
-      if (mounted) showMessage(context, 'Could not open printing.');
+      if (mounted) await showAlert(context, 'Could not open printing');
     } finally {
       if (mounted) setState(() => _printing = false);
     }
@@ -76,11 +76,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   minimumSize: const Size(48, 48),
                 ),
                 iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.expand_more),
+                icon: const Icon(Icons.expand_more, size: 18),
                 label: Text(
                   shortMonth(month),
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -96,18 +96,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SizedBox(
             width: double.infinity,
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
-                minimumSize: const Size(64, 46),
+                minimumSize: const Size(64, 42),
                 backgroundColor: Colors.white,
                 foregroundColor: black,
                 selectedBackgroundColor: black,
                 selectedForegroundColor: yellow,
-                side: const BorderSide(color: black, width: 1.5),
+                side: const BorderSide(color: black, width: 1.2),
                 textStyle: const TextStyle(
                   fontFamily: 'Roboto',
                   fontSize: 14,
@@ -117,12 +117,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
               segments: const [
                 ButtonSegment(
                   value: false,
-                  icon: Icon(Icons.bar_chart, size: 18),
+                  icon: Icon(Icons.bar_chart, size: 16),
                   label: Text('Charts'),
                 ),
                 ButtonSegment(
                   value: true,
-                  icon: Icon(Icons.table_rows_outlined, size: 18),
+                  icon: Icon(Icons.table_rows_outlined, size: 16),
                   label: Text('Table'),
                 ),
               ],
@@ -136,7 +136,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             duration: motion(context, 260),
             child: ListView(
               key: ValueKey('$month $_table'),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
                 if (report.entries.isEmpty)
                   const EmptyNote('No records this month')
@@ -156,33 +156,46 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final top = math.max(1, math.max(r.received, r.spent));
     final biggest = r.byCategory.isEmpty ? 1 : r.byCategory.first.$2;
     return [
-      const _Title('Received and spent'),
-      _BarRow(label: 'Received', value: r.received / top, text: money(r.received)),
-      _BarRow(
-        label: 'Spent',
-        value: r.spent / top,
-        text: money(r.spent),
-        dark: true,
-      ),
+      const SectionTitle('Received and spent'),
+      _card([
+        _BarRow(
+          label: 'Received',
+          value: r.received / top,
+          text: money(r.received),
+        ),
+        _BarRow(
+          label: 'Spent',
+          value: r.spent / top,
+          text: money(r.spent),
+          dark: true,
+        ),
+      ]),
       if (r.byCategory.isNotEmpty) ...[
-        const _Title('Spent by category'),
-        for (final (i, (c, sum, _)) in r.byCategory.indexed)
-          _BarRow(
-            label: c.name,
-            value: sum / biggest,
-            text: money(sum),
-            share: '${r.share(sum)}%',
-            dark: i == 0,
-          ),
-        const _Title('Spent by week'),
-        _Weeks(r),
+        const SectionTitle('Spent by category'),
+        _card([
+          for (final (i, (c, sum, _)) in r.byCategory.indexed)
+            _BarRow(
+              label: c.name,
+              value: sum / biggest,
+              text: money(sum),
+              share: '${r.share(sum)}%',
+              dark: i == 0,
+            ),
+        ]),
+        const SectionTitle('Spent by week'),
+        _card([_Weeks(r)]),
       ],
     ];
   }
 
+  Widget _card(List<Widget> children) => AppCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+    child: Column(children: children),
+  );
+
   List<Widget> _tables(MonthReport r) => [
     if (r.byCategory.isNotEmpty) ...[
-      const _Title('Spent'),
+      const SectionTitle('Spent'),
       _ReportTable(
         widths: const [32, 21, 29, 18],
         right: const {1, 2, 3},
@@ -195,7 +208,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     ],
     if (r.received > 0) ...[
-      const _Title('Received'),
+      const SectionTitle('Received'),
       _ReportTable(
         widths: const [42, 24, 34],
         right: const {2},
@@ -218,20 +231,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   ];
 }
 
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
-  );
-}
-
 class _BarRow extends StatelessWidget {
   const _BarRow({
     required this.label,
@@ -249,7 +248,7 @@ class _BarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
+    padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(
       children: [
         SizedBox(
@@ -258,7 +257,7 @@ class _BarRow extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14),
+            style: const TextStyle(fontSize: 13),
           ),
         ),
         const SizedBox(width: 6),
@@ -272,7 +271,7 @@ class _BarRow extends StatelessWidget {
             text,
             textAlign: TextAlign.right,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               fontFeatures: figures,
             ),
@@ -284,7 +283,7 @@ class _BarRow extends StatelessWidget {
             child: Text(
               share!,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 14, color: grey),
+              style: const TextStyle(fontSize: 13, color: grey),
             ),
           ),
       ],
@@ -322,7 +321,7 @@ class _Weeks extends StatelessWidget {
                       child: Text(
                         money(v),
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -333,8 +332,8 @@ class _Weeks extends StatelessWidget {
                       duration: motion(context, 750),
                       curve: Curves.easeOutCubic,
                       builder: (_, t, _) => Container(
-                        width: 52,
-                        height: 100 * t,
+                        width: 44,
+                        height: 84 * t,
                         decoration: BoxDecoration(
                           color: v == top ? black : yellow,
                           borderRadius: const BorderRadius.vertical(
@@ -357,7 +356,7 @@ class _Weeks extends StatelessWidget {
                 Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: grey),
+                  style: const TextStyle(fontSize: 12, color: grey),
                 ),
               ),
           ],
@@ -416,15 +415,15 @@ class _ReportTable extends StatelessWidget {
             for (final (i, text) in cells.indexed)
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 11,
+                  horizontal: 8,
+                  vertical: 9,
                 ),
                 child: _cell(
                   text,
                   right: right.contains(i),
                   shrink: isHead || i > 0 || !text.contains(' '),
                   style: TextStyle(
-                    fontSize: isHead ? 13 : 15,
+                    fontSize: isHead ? 12 : 14,
                     fontWeight: isHead || isFoot
                         ? FontWeight.w700
                         : (i == 0 ? FontWeight.w500 : FontWeight.w400),
@@ -435,7 +434,8 @@ class _ReportTable extends StatelessWidget {
           ],
         );
     return FadeIn(
-      child: Table(
+      child: AppCard(
+        child: Table(
         columnWidths: {
           for (final (i, w) in widths.indexed) i: FlexColumnWidth(w),
         },
@@ -444,6 +444,7 @@ class _ReportTable extends StatelessWidget {
           for (final cells in rows) row(cells),
           row(foot, isFoot: true),
         ],
+        ),
       ),
     );
   }

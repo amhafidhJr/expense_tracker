@@ -4,7 +4,8 @@ const lightYellow = Color(0xFFFFF3B0);
 const yellow = Color(0xFFFFE366);
 const black = Color(0xFF141414);
 const grey = Color(0xFF5A584E);
-const line = Color(0xFFE6E3D6);
+const line = Color(0xFFECE9DD);
+const paper = Color(0xFFFAF9F4);
 
 const figures = [FontFeature.tabularFigures()];
 
@@ -50,32 +51,49 @@ ThemeData appTheme() {
   );
   const buttonText = TextStyle(
     fontFamily: 'Roboto',
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: FontWeight.w700,
   );
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Roboto',
-    scaffoldBackgroundColor: Colors.white,
+    scaffoldBackgroundColor: paper,
+    iconTheme: const IconThemeData(size: 20, color: black),
+    listTileTheme: const ListTileThemeData(
+      titleTextStyle: TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: black,
+      ),
+      iconColor: black,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+    ),
     inputDecorationTheme: InputDecorationTheme(
-      border: border(1.5),
-      enabledBorder: border(1.5),
-      focusedBorder: border(2.5),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      border: border(1.2),
+      enabledBorder: border(1.2),
+      focusedBorder: border(2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 56),
+        minimumSize: const Size(64, 48),
         textStyle: buttonText,
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: black),
+      style: IconButton.styleFrom(foregroundColor: black, iconSize: 20),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 56),
-        side: const BorderSide(color: black, width: 1.5),
+        minimumSize: const Size(64, 48),
+        side: const BorderSide(color: black, width: 1.2),
         textStyle: buttonText,
       ),
     ),
@@ -83,40 +101,15 @@ ThemeData appTheme() {
       backgroundColor: Colors.white,
       selectedColor: yellow,
       checkmarkColor: black,
-      side: BorderSide(color: black, width: 1.5),
+      side: BorderSide(color: black, width: 1.2),
       shape: StadiumBorder(),
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       labelStyle: TextStyle(
         fontFamily: 'Roboto',
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
         color: black,
       ),
-    ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: black,
-      contentTextStyle: TextStyle(
-        fontFamily: 'Roboto',
-        fontSize: 15,
-        color: Colors.white,
-      ),
-      actionTextColor: yellow,
-      behavior: SnackBarBehavior.floating,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: yellow,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          color: black,
-          fontWeight: s.contains(WidgetState.selected)
-              ? FontWeight.w700
-              : FontWeight.w500,
-        ),
-      ),
-      iconTheme: const WidgetStatePropertyAll(IconThemeData(color: black)),
     ),
     textSelectionTheme: const TextSelectionThemeData(
       cursorColor: black,

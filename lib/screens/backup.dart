@@ -27,7 +27,7 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       await work();
     } catch (_) {
-      if (mounted) showMessage(context, error);
+      if (mounted) await showAlert(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -39,7 +39,15 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _save() => _run(() async {
     final file = await StoreScope.read(context).createBackup();
-    if (file != null) await _share(file);
+    if (file == null) return;
+    await _share(file);
+    if (mounted) {
+      await showSuccess(
+        context,
+        'Backup saved',
+        'Keep a copy outside this phone too.',
+      );
+    }
   }, 'Could not save the backup.');
 
   Future<void> _pickFile() => _run(() async {
@@ -65,10 +73,17 @@ class _BackupScreenState extends State<BackupScreen> {
           'It has ${entries.length} records and will replace the '
           '${store.entries.length} records in the app now.',
       action: 'Restore',
+      icon: Icons.restore,
     );
     if (!yes) return;
     await store.restore(text);
-    if (mounted) showSaved(context);
+    if (mounted) {
+      await showSuccess(
+        context,
+        'Backup restored',
+        'Records: ${entries.length}',
+      );
+    }
   }
 
   Future<void> _open(BackupFile b) async {
@@ -113,7 +128,7 @@ class _BackupScreenState extends State<BackupScreen> {
               children: [
                 const TopBar('Backup', back: true),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -129,7 +144,7 @@ class _BackupScreenState extends State<BackupScreen> {
                             ? 'Not yet'
                             : fullDay(backups.first.saved),
                         style: const TextStyle(
-                          fontSize: 34,
+                          fontSize: 26,
                           height: 1.25,
                           fontWeight: FontWeight.w900,
                         ),
@@ -142,54 +157,58 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 PressScale(
                   child: FilledButton.icon(
                     onPressed: _busy ? null : _save,
-                    icon: const Icon(Icons.upload),
+                    icon: const Icon(Icons.upload, size: 18),
                     label: const Text('Save backup'),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 PressScale(
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : _pickFile,
-                    icon: const Icon(Icons.download),
+                    icon: const Icon(Icons.download, size: 18),
                     label: const Text('Restore backup'),
                   ),
                 ),
-                if (backups.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 28, bottom: 4),
-                    child: Text(
-                      'Saved backups',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+                if (backups.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  const SectionTitle('Saved backups'),
+                  AppCard(
+                    child: Column(
+                      children: [
+                        for (final (i, b) in backups.indexed)
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                            ),
+                            shape: i == backups.length - 1
+                                ? null
+                                : const Border(bottom: BorderSide(color: line)),
+                            leading: const RoundIcon(
+                              Icons.description_outlined,
+                            ),
+                            title: Text(
+                              b.name.replaceAll('.json', ''),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${fullDay(b.saved)}, ${clockTime(b.saved)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: grey,
+                              ),
+                            ),
+                            onTap: _busy ? null : () => _open(b),
+                          ),
+                      ],
                     ),
                   ),
-                for (final (i, b) in backups.indexed)
-                  FadeIn(
-                    key: ValueKey(b.name),
-                    index: i,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      shape: const Border(bottom: BorderSide(color: line)),
-                      leading: const RoundIcon(Icons.description_outlined),
-                      title: Text(
-                        b.name.replaceAll('.json', ''),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        '${fullDay(b.saved)}, ${clockTime(b.saved)}',
-                        style: const TextStyle(color: grey),
-                      ),
-                      onTap: _busy ? null : () => _open(b),
-                    ),
-                  ),
+                ],
               ],
             ),
           ),
