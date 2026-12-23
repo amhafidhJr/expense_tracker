@@ -55,6 +55,23 @@ class MonthReport {
   int share(int amount) => spent == 0 ? 0 : (amount * 100 / spent).round();
 }
 
+/// Pesa ya chanzo kimoja kwa mwezi mmoja.
+class SourceReport {
+  SourceReport(this.name, this.incomes, this.entries, this.loans);
+
+  /// null = matumizi ambayo hayajachaguliwa chanzo.
+  final String? name;
+  final List<Entry> incomes;
+  final List<Entry> entries;
+  final List<Loan> loans;
+
+  int get received => incomes.fold(0, (sum, e) => sum + e.total);
+  int get used =>
+      entries.fold(0, (sum, e) => sum + e.total) +
+      loans.fold(0, (sum, l) => sum + l.amount);
+  int get count => entries.length + loans.length;
+}
+
 class Store extends ChangeNotifier {
   Store({this.dir, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -247,8 +264,84 @@ class Store extends ChangeNotifier {
     return null;
   }
 
+  /// Jina la chanzo cha mapato: "TRA", au aina yake kama halina jina.
+  String sourceOf(Entry income) => income.name.isEmpty
+      ? category(income.categoryId, income: true).name
+      : income.name;
+
+  static bool _same(String? a, String? b) =>
+      a?.toLowerCase() == b?.toLowerCase();
+
+  /// Mapato ya karibuni ya kila chanzo, jipya kwanza.
+  List<(String, Entry)> get sources {
+    final found = <String, (String, Entry)>{};
+    for (final e in _entries.where((e) => e.income)) {
+      final name = sourceOf(e);
+      found.putIfAbsent(name.toLowerCase(), () => (name, e));
+    }
+    return found.values.toList();
+  }
+
+  SourceReport sourceReport(String? name, DateTime month) {
+    bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
+    final entries = _entries.where((e) => inMonth(e.date)).toList();
+    return SourceReport(
+      name,
+      name == null
+          ? const []
+          : entries.where((e) => e.income && _same(sourceOf(e), name)).toList(),
+      entries.where((e) => !e.income && _same(e.source, name)).toList(),
+      name == null
+          ? const []
+          : _loans
+                .where(
+                  (l) => l.given && inMonth(l.date) && _same(l.source, name),
+                )
+                .toList(),
+    );
+  }
+
+  /// Vyanzo vyote vilivyopokea au kutumika mwezi huu.
+  List<SourceReport> sourceReports(DateTime month) {
+    final names = <String, String>{
+      for (final (name, _) in sources) name.toLowerCase(): name,
+    };
+    // Chanzo kinabaki hata kama mapato yake yamefutwa
+    for (final used in [
+      for (final e in _entries) e.source,
+      for (final l in _loans) l.source,
+    ]) {
+      if (used != null) names.putIfAbsent(used.toLowerCase(), () => used);
+    }
+    return [
+        for (final name in names.values) sourceReport(name, month),
+      ].where((s) => s.count > 0 || s.incomes.isNotEmpty).toList()
+      ..sort((a, b) => b.received.compareTo(a.received));
+  }
+
+  // Ukibadilisha jina la mapato, matumizi yake yanafuata
+  void _renameSource(Entry entry) {
+    if (!entry.income) return;
+    final old = _entries.where((e) => e.id == entry.id && e.income);
+    if (old.isEmpty) return;
+    final from = sourceOf(old.first);
+    final to = sourceOf(entry);
+    final shared = _entries.any(
+      (e) => e.income && e.id != entry.id && _same(sourceOf(e), from),
+    );
+    if (from == to || shared) return;
+    _entries = [
+      for (final e in _entries)
+        _same(e.source, from) ? e.copyWith(source: () => to) : e,
+    ];
+    _loans = [
+      for (final l in _loans) _same(l.source, from) ? l.withSource(to) : l,
+    ];
+  }
+
   // Inaongeza mpya au kubadilisha iliyopo
   Future<void> save(Entry entry) {
+    _renameSource(entry);
     _entries = [
       for (final e in _entries)
         if (e.id != entry.id) e,

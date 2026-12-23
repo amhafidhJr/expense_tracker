@@ -186,6 +186,50 @@ void main() {
     expect(dec.nextMonth(DateTime(2027, 12, 31)).due, DateTime(2028, 1, 31));
   });
 
+  test('money from: received, used, rename and loans', () async {
+    final store = await sampleStore();
+    final month = DateTime(2026, 12);
+    expect(store.sources.map((s) => s.$1), ['Extra work', 'TRA']);
+    var tra = store.sourceReports(month).first;
+    expect(tra.name, 'TRA');
+    expect(tra.received, 120000000);
+    expect(tra.used, 65950000);
+    expect(tra.count, 8);
+    expect(store.sourceReport('extra WORK', month).used, 14200000);
+    expect(store.sourceReport(null, month).used, 1000000);
+
+    // Mkopo niliotoa unahesabiwa kwenye chanzo, si kwenye Spent
+    final spent = store.report(month).spent;
+    await store.saveLoan(
+      Loan(
+        id: 'x',
+        given: true,
+        person: 'Juma',
+        amount: 5000000,
+        date: DateTime(2026, 12, 20),
+        source: 'TRA',
+      ),
+    );
+    expect(store.report(month).spent, spent);
+    expect(store.sourceReport('TRA', month).used, 70950000);
+
+    // Kubadilisha jina la mapato kunabadilisha kote
+    final income = store.entries.firstWhere((e) => e.name == 'TRA');
+    await store.save(income.copyWith(name: 'TRA salary'));
+    tra = store.sourceReport('TRA salary', month);
+    expect(tra.used, 70950000);
+    expect(tra.loans.single.source, 'TRA salary');
+    expect(store.sourceReport('TRA', month).count, 0);
+
+    final back = Store.readJson(store.exportJson());
+    expect(back.loans.single.source, 'TRA salary');
+    expect(back.entries.where((e) => e.source == 'TRA salary').length, 8);
+
+    // Mapato yakifutwa matumizi bado yanaonekana
+    await store.delete(income.id);
+    expect(store.sourceReports(month).last.used, 70950000);
+  });
+
   test('a damaged file falls back to the previous one', () async {
     final a = Store(dir: dir);
     await a.save(sampleEntries[0]);

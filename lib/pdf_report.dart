@@ -38,6 +38,7 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
   );
   final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
   final now = store.now;
+  final sources = store.sourceReports(r.month);
   final current = r.month == monthOf(now);
   final end = current ? now.day : lastDay(r.month);
   final period = end == 1
@@ -94,6 +95,10 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
             i == 0 ? _black : _yellow,
             bold,
           ),
+        if (sources.isNotEmpty) ...[
+          heading('Money from'),
+          _sourceTable(sources, bold),
+        ],
         heading('All records'),
         _records(store, r, bold),
       ],
@@ -234,6 +239,40 @@ pw.Widget _records(Store store, MonthReport r, pw.TextStyle bold) {
       row([
         'Total', '', '', '', money(r.received), money(r.spent), //
       ], foot: true),
+    ],
+  );
+}
+
+pw.Widget _sourceTable(List<SourceReport> sources, pw.TextStyle bold) {
+  pw.TableRow row(List<String> cells, {bool head = false}) => pw.TableRow(
+    decoration: pw.BoxDecoration(
+      color: head ? _light : null,
+      border: pw.Border(bottom: pw.BorderSide(color: head ? _black : _line)),
+    ),
+    children: [
+      for (final (i, text) in cells.indexed)
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5.5),
+          child: pw.Text(
+            text,
+            textAlign: i > 0 ? pw.TextAlign.right : pw.TextAlign.left,
+            style: head
+                ? bold.copyWith(fontSize: 10)
+                : const pw.TextStyle(fontSize: 10),
+          ),
+        ),
+    ],
+  );
+  return pw.Table(
+    columnWidths: const {
+      0: pw.FlexColumnWidth(50),
+      1: pw.FlexColumnWidth(25),
+      2: pw.FlexColumnWidth(25),
+    },
+    children: [
+      row(const ['Source', 'Received', 'Used'], head: true),
+      for (final s in sources)
+        row([s.name ?? '', money(s.received), money(s.used)]),
     ],
   );
 }

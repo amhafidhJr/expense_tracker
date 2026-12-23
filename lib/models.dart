@@ -54,6 +54,7 @@ class Entry {
     this.method = 'Cash',
     this.note = '',
     this.ref,
+    this.source,
   });
 
   final String id;
@@ -67,6 +68,9 @@ class Entry {
   final String note;
   final String? ref;
 
+  /// Pesa ilitoka wapi, k.m. "TRA". null = haijachaguliwa.
+  final String? source;
+
   // Makato yanahesabiwa kwenye matumizi tu
   int get total => income ? amount : amount + fee;
 
@@ -77,6 +81,7 @@ class Entry {
     String? categoryId,
     DateTime? date,
     String? note,
+    String? Function()? source,
   }) => Entry(
     id: id,
     income: income,
@@ -88,6 +93,7 @@ class Entry {
     date: date ?? this.date,
     note: note ?? this.note,
     ref: ref,
+    source: source == null ? this.source : source(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -101,6 +107,7 @@ class Entry {
     'date': date.toIso8601String(),
     'note': note,
     if (ref != null) 'ref': ref,
+    if (source != null) 'source': source,
   };
 
   factory Entry.fromJson(Map<String, dynamic> j) => Entry(
@@ -114,6 +121,7 @@ class Entry {
     date: DateTime.parse(j['date'] as String),
     note: j['note'] as String? ?? '',
     ref: j['ref'] as String?,
+    source: j['source'] as String?,
   );
 }
 
@@ -163,6 +171,7 @@ class Loan {
     this.method = 'Cash',
     this.note = '',
     this.ref,
+    this.source,
     this.payments = const [],
   });
 
@@ -175,6 +184,7 @@ class Loan {
   final String method;
   final String note;
   final String? ref;
+  final String? source;
   final List<LoanPayment> payments;
 
   int get paid => payments.fold(0, (sum, p) => sum + p.amount);
@@ -188,7 +198,12 @@ class Loan {
         d.isBefore(DateTime(now.year, now.month, now.day));
   }
 
-  Loan withPayments(List<LoanPayment> payments) => Loan(
+  Loan withPayments(List<LoanPayment> payments) =>
+      _copy(source, [...payments]..sort((a, b) => b.date.compareTo(a.date)));
+
+  Loan withSource(String? source) => _copy(source, payments);
+
+  Loan _copy(String? source, List<LoanPayment> payments) => Loan(
     id: id,
     given: given,
     person: person,
@@ -198,7 +213,8 @@ class Loan {
     method: method,
     note: note,
     ref: ref,
-    payments: [...payments]..sort((a, b) => b.date.compareTo(a.date)),
+    source: source,
+    payments: payments,
   );
 
   Map<String, dynamic> toJson() => {
@@ -211,6 +227,7 @@ class Loan {
     'method': method,
     'note': note,
     if (ref != null) 'ref': ref,
+    if (source != null) 'source': source,
     'payments': [for (final p in payments) p.toJson()],
   };
 
@@ -224,6 +241,7 @@ class Loan {
     method: j['method'] as String? ?? 'Cash',
     note: j['note'] as String? ?? '',
     ref: j['ref'] as String?,
+    source: j['source'] as String?,
     payments: [
       for (final p in j['payments'] as List? ?? const [])
         LoanPayment.fromJson(p as Map<String, dynamic>),
