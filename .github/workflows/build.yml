@@ -27,6 +27,7 @@ jobs:
       - run: flutter create --platforms=android --org com.amhafidh --project-name my_expenses .
       - run: flutter pub get
       - run: dart format lib test
+      - run: dart format lib test
       - run: flutter analyze --no-fatal-infos
       - run: flutter test --update-goldens
       - if: always()
