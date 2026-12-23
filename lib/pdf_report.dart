@@ -23,22 +23,27 @@ const _logo =
     '<rect x="288" y="160" width="36" height="168" rx="6" fill="#FFFFFF"/>'
     '</svg>';
 
-Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
+Future<pw.Document> _document(String title) async {
   Future<pw.Font> font(String name) async =>
       pw.Font.ttf(await rootBundle.load('assets/fonts/Jakarta-$name.ttf'));
   final base = pw.ThemeData.withFont(
     base: await font('Regular'),
     bold: await font('Bold'),
   );
-  final doc = pw.Document(
-    title: 'Expense report',
+  return pw.Document(
+    title: title,
     theme: base.copyWith(
       defaultTextStyle: base.defaultTextStyle.copyWith(wordSpacing: 1.6),
     ),
   );
+}
+
+Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
+  final doc = await _document('Expense report');
   final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
   final now = store.now;
   final sources = store.sourceReports(r.month);
+  final months = store.compare(r.month);
   final current = r.month == monthOf(now);
   final end = current ? now.day : lastDay(r.month);
   final period = end == 1
@@ -55,28 +60,9 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
       maxPages: 200,
-      footer: (c) => pw.Container(
-        alignment: pw.Alignment.centerRight,
-        margin: const pw.EdgeInsets.only(top: 8),
-        child: pw.Text(
-          'Page ${c.pageNumber} of ${c.pagesCount}',
-          style: const pw.TextStyle(fontSize: 9),
-        ),
-      ),
+      footer: _footer,
       build: (_) => [
-        pw.Row(
-          children: [
-            pw.SvgImage(svg: _logo, width: 42, height: 42),
-            pw.SizedBox(width: 12),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('Expense report', style: bold.copyWith(fontSize: 22)),
-                pw.Text(period, style: const pw.TextStyle(fontSize: 12)),
-              ],
-            ),
-          ],
-        ),
+        _title('Expense report', period, bold),
         pw.SizedBox(height: 14),
         pw.Row(
           children: [
@@ -85,6 +71,17 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
             _tile('Spent', r.spent, bold, dark: true),
           ],
         ),
+        if (months.length > 1) ...[
+          heading('Month by month'),
+          _simpleTable(
+            const ['Month', 'Received', 'Spent'],
+            [
+              for (final m in months)
+                [monthName(m.month), money(m.received), money(m.spent)],
+            ],
+            bold,
+          ),
+        ],
         if (r.byCategory.isNotEmpty) heading('Spent by category'),
         for (final (i, (c, sum, _)) in r.byCategory.indexed)
           _bar(
@@ -97,7 +94,14 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
           ),
         if (sources.isNotEmpty) ...[
           heading('Money from'),
-          _sourceTable(sources, bold),
+          _simpleTable(
+            const ['Source', 'Received', 'Used'],
+            [
+              for (final s in sources)
+                [s.name ?? '', money(s.received), money(s.used)],
+            ],
+            bold,
+          ),
         ],
         heading('All records'),
         _records(store, r, bold),
@@ -243,7 +247,12 @@ pw.Widget _records(Store store, MonthReport r, pw.TextStyle bold) {
   );
 }
 
-pw.Widget _sourceTable(List<SourceReport> sources, pw.TextStyle bold) {
+// Safu ya kwanza kushoto, nyingine kulia
+pw.Widget _simpleTable(
+  List<String> head,
+  List<List<String>> rows,
+  pw.TextStyle bold,
+) {
   pw.TableRow row(List<String> cells, {bool head = false}) => pw.TableRow(
     decoration: pw.BoxDecoration(
       color: head ? _light : null,
@@ -269,10 +278,112 @@ pw.Widget _sourceTable(List<SourceReport> sources, pw.TextStyle bold) {
       1: pw.FlexColumnWidth(25),
       2: pw.FlexColumnWidth(25),
     },
-    children: [
-      row(const ['Source', 'Received', 'Used'], head: true),
-      for (final s in sources)
-        row([s.name ?? '', money(s.received), money(s.used)]),
-    ],
+    children: [row(head, head: true), for (final cells in rows) row(cells)],
   );
+}
+
+pw.Widget _footer(pw.Context c) => pw.Container(
+  alignment: pw.Alignment.centerRight,
+  margin: const pw.EdgeInsets.only(top: 8),
+  child: pw.Text(
+    'Page ${c.pageNumber} of ${c.pagesCount}',
+    style: const pw.TextStyle(fontSize: 9),
+  ),
+);
+
+pw.Widget _title(String title, String text, pw.TextStyle bold) => pw.Row(
+  children: [
+    pw.SvgImage(svg: _logo, width: 42, height: 42),
+    pw.SizedBox(width: 12),
+    pw.Expanded(
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(title, style: bold.copyWith(fontSize: 22)),
+          pw.Text(text, style: const pw.TextStyle(fontSize: 12)),
+        ],
+      ),
+    ),
+  ],
+);
+
+/// Ripoti ya malipo ya mtu mmoja au bili moja.
+Future<Uint8List> buildPayeePdf(
+  Store store,
+  PayeeReport p,
+  String period,
+) async {
+  final doc = await _document('Payments');
+  final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
+  pw.TableRow row(List<String> cells, {bool head = false, bool foot = false}) =>
+      pw.TableRow(
+        repeat: head,
+        decoration: pw.BoxDecoration(
+          color: head ? _light : null,
+          border: pw.Border(
+            bottom: pw.BorderSide(color: head || foot ? _black : _line),
+          ),
+        ),
+        children: [
+          for (final (i, text) in cells.indexed)
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 5,
+                vertical: 5.5,
+              ),
+              child: pw.Text(
+                text,
+                textAlign: i == cells.length - 1
+                    ? pw.TextAlign.right
+                    : pw.TextAlign.left,
+                style: head || foot
+                    ? bold.copyWith(fontSize: 10)
+                    : const pw.TextStyle(fontSize: 10),
+              ),
+            ),
+        ],
+      );
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(40),
+      maxPages: 200,
+      footer: _footer,
+      build: (_) => [
+        _title('Payments to ${p.name}', period, bold),
+        pw.SizedBox(height: 14),
+        pw.Row(
+          children: [
+            _tile('Paid', p.total, bold, dark: true),
+            pw.Expanded(child: pw.SizedBox()),
+          ],
+        ),
+        pw.SizedBox(height: 18),
+        pw.Table(
+          columnWidths: const {
+            0: pw.FlexColumnWidth(17),
+            1: pw.FlexColumnWidth(17),
+            2: pw.FlexColumnWidth(18),
+            3: pw.FlexColumnWidth(28),
+            4: pw.FlexColumnWidth(20),
+          },
+          children: [
+            row(const [
+              'Date', 'Category', 'Method', 'Note', 'Amount', //
+            ], head: true),
+            for (final e in p.entries)
+              row([
+                fullDay(e.date),
+                store.category(e.categoryId, income: false).name,
+                e.method,
+                e.note,
+                money(e.total),
+              ]),
+            row(['Total', '', '', '', money(p.total)], foot: true),
+          ],
+        ),
+      ],
+    ),
+  );
+  return doc.save();
 }

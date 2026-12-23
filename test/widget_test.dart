@@ -361,6 +361,77 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('tick, mobile money, paste the SMS', (t) async {
+    final store = await _start(t, toPay: true);
+    await _pin(t, _right);
+    final semantics = t.ensureSemantics();
+    await t.tap(find.bySemanticsLabel('Paid Internet bundle'));
+    await t.pumpAndSettle();
+    expect(find.text('Payment SMS'), findsNothing);
+    await t.tap(find.text('Mobile money'));
+    await t.pumpAndSettle();
+    expect(find.text('Payment SMS'), findsOneWidget);
+
+    // SMS ya kupokea haikubaliki
+    await t.enterText(find.byType(TextField).first, sms.received);
+    await t.pumpAndSettle();
+    expect(find.text('This SMS is for money you received'), findsOneWidget);
+    await _choose(t, 'TRA');
+    await t.tap(find.text('Yes, paid'));
+    await t.pumpAndSettle();
+    expect(store.toPay.length, 4);
+
+    await t.enterText(
+      find.byType(TextField).first,
+      sms.lipaAccepted.replaceFirst('is FREE', 'is TZS 500.00'),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('83,000'), findsOneWidget);
+    await _shot(t, '34-tick-sms');
+    await t.tap(find.text('Yes, paid'));
+    await _done(t, 'Expense saved');
+    final e = store.findByRef('12231726C6')!;
+    expect(e.name, 'Internet bundle');
+    expect(e.method, 'Mobile money');
+    expect(e.total, 8350000);
+    expect(e.source, 'TRA');
+    expect(e.date, DateTime(2026, 12, 23, 14, 25, 16));
+    expect(store.toPay.length, 3);
+
+    // SMS hiyo hiyo haiwezi kulipa kitu kingine
+    await t.tap(find.bySemanticsLabel('Paid January rent'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bank'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, sms.lipaConfirmed);
+    await t.pumpAndSettle();
+    expect(find.text('This SMS is already saved'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('months side by side and reports of who was paid', (t) async {
+    final store = await _start(t);
+    for (final e in olderEntries) {
+      await store.save(e);
+    }
+    await _pin(t, _right);
+    await t.tap(find.text('Reports'));
+    await _shot(t, '35-months-chart');
+    expect(find.text('Month by month'), findsOneWidget);
+    await t.tap(find.text('Table'));
+    await _shot(t, '36-months-table');
+    await t.tap(find.text('Paid to'));
+    await _shot(t, '37-paid-to');
+    await t.tap(find.text('All time'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rent'));
+    await _shot(t, '38-paid-to-rent');
+    expect(find.text('Fuel'), findsNothing);
+    await t.tap(find.text('House rent'));
+    await _shot(t, '39-house-rent');
+    expect(find.text('900,000'), findsOneWidget);
+  });
+
   testWidgets('add to the list, then pay it by SMS', (t) async {
     final store = await _start(t, empty: true);
     await _pin(t, _right);

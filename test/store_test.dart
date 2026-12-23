@@ -223,14 +223,65 @@ void main() {
 
     final back = Store.readJson(store.exportJson());
     expect(back.loans.single.source, 'TRA salary');
-    expect(
-      back.entries.where((e) => e.source == 'TRA salary').length,
-      8,
-    );
+    expect(back.entries.where((e) => e.source == 'TRA salary').length, 8);
 
     // Mapato yakifutwa matumizi bado yanaonekana
     await store.delete(income.id);
     expect(store.sourceReports(month).last.used, 70950000);
+  });
+
+  test('payees and months', () async {
+    final store = await sampleStore();
+    for (final e in olderEntries) {
+      await store.save(e);
+    }
+    final dec = DateTime(2026, 12);
+    expect(store.payees(month: dec).first.name, 'House rent');
+    expect(store.payee('fuel', month: dec).total, 12000000);
+    expect(store.payee('Fuel').total, 21000000);
+    expect(
+      store.payees(month: dec, categoryId: 'bills').map((p) => p.name),
+      ['Electricity', 'Water bill', 'Airtime and data'],
+    );
+    final months = store.compare(dec);
+    expect(months.map((m) => m.month.month), [12, 11, 10]);
+    expect(months[1].received, 120000000);
+    expect(months[2].spent, 39000000);
+
+    final bytes = await buildPayeePdf(
+      store,
+      store.payee('House rent'),
+      'All time',
+    );
+    final out = File('test/screens/payee.pdf');
+    await out.parent.create(recursive: true);
+    await out.writeAsBytes(bytes);
+    await File('test/screens/report-months.pdf').writeAsBytes(
+      await buildReportPdf(store, store.report(dec)),
+    );
+  });
+
+  test('data saved by the first version still opens', () async {
+    await File('${dir.path}/data.json').writeAsString(
+      '{"app":"my_expenses","version":1,"savedAt":"2026-12-23T15:00:00.000",'
+      '"categories":[{"id":"food","name":"Food","icon":"food","income":false},'
+      '{"id":"other","name":"Other","icon":"other","income":false},'
+      '{"id":"other-income","name":"Other","icon":"other","income":true}],'
+      '"entries":[{"id":"a","income":false,"amount":100000,"fee":0,'
+      '"name":"Lunch","category":"food","method":"Cash",'
+      '"date":"2026-12-22T10:00:00.000","note":"Old note"}]}',
+    );
+    await File('${dir.path}/pin.txt').writeAsString('4680');
+    final store = Store(dir: dir);
+    await store.load();
+    expect(store.entries.single.note, 'Old note');
+    expect(store.entries.single.source, isNull);
+    expect(store.isPin('4680'), isTrue);
+    // Hifadhi mpya haipotezi rekodi ya zamani
+    await store.save(sampleEntries.first);
+    final again = Store(dir: dir);
+    await again.load();
+    expect(again.entries.length, 2);
   });
 
   test('a damaged file falls back to the previous one', () async {

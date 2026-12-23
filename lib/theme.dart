@@ -128,7 +128,8 @@ ThemeData appTheme() {
 }
 
 final segmentStyle = SegmentedButton.styleFrom(
-  minimumSize: const Size(64, 42),
+  minimumSize: const Size(48, 42),
+  padding: const EdgeInsets.symmetric(horizontal: 6),
   backgroundColor: Colors.white,
   foregroundColor: black,
   selectedBackgroundColor: black,

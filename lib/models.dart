@@ -198,10 +198,8 @@ class Loan {
         d.isBefore(DateTime(now.year, now.month, now.day));
   }
 
-  Loan withPayments(List<LoanPayment> payments) => _copy(
-    source,
-    [...payments]..sort((a, b) => b.date.compareTo(a.date)),
-  );
+  Loan withPayments(List<LoanPayment> payments) =>
+      _copy(source, [...payments]..sort((a, b) => b.date.compareTo(a.date)));
 
   Loan withSource(String? source) => _copy(source, payments);
 

@@ -45,8 +45,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     if (_saving) return;
     setState(() => _tried = true);
     final person = _person.text.trim();
-    final noSource =
-        _given && sourceMissing(StoreScope.read(context), _source);
+    final noSource = _given && sourceMissing(StoreScope.read(context), _source);
     if (_cents == 0 || person.isEmpty || noSource) {
       HapticFeedback.mediumImpact();
       return;

@@ -90,7 +90,7 @@ class _EntryDetails extends StatelessWidget {
             _line(e.income ? 'Type' : 'Category', category.name),
             _line(
               'Date',
-              e.method == 'SMS' ? '$day, ${clockTime(e.date)}' : day,
+              e.method == 'SMS' || e.ref != null ? '$day, ${clockTime(e.date)}' : day,
             ),
             _line('Method', e.method),
             if (!e.income) _line('Paid from', e.source ?? 'Not chosen'),
