@@ -206,6 +206,34 @@ void main() {
     expect(store.isPin(_right), isTrue);
   });
 
+  testWidgets('tapping a record shows its note, then edit and delete', (
+    t,
+  ) async {
+    final store = await _start(t);
+    final lunch = store.entries.firstWhere((e) => e.name == 'Lunch');
+    await store.save(lunch.copyWith(note: 'With the team after training'));
+    await _pin(t, _right);
+    await t.tap(find.text('Lunch'));
+    await _shot(t, '18-details');
+    expect(find.text('With the team after training'), findsOneWidget);
+    await t.tap(find.text('Edit'));
+    await t.pumpAndSettle();
+    expect(find.text('Edit expense'), findsOneWidget);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Records'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lunch'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(find.text('Delete record?'), findsOneWidget);
+    await t.tap(find.text('Delete'));
+    await _done(t, 'Record deleted');
+    expect(find.text('Lunch'), findsNothing);
+  });
+
   testWidgets('swipe deletes only after the modal', (t) async {
     final store = await _start(t);
     final count = store.entries.length;

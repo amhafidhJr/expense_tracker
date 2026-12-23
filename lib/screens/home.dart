@@ -4,6 +4,7 @@ import '../format.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'entry_details.dart';
 import 'entry_form.dart';
 import 'paste_sms.dart';
 import 'settings.dart';
@@ -75,10 +76,7 @@ class HomeScreen extends StatelessWidget {
                         child: EntryTile(
                           e,
                           last: i == recent.length - 1,
-                          onTap: () => openPage(
-                            context,
-                            EntryFormScreen(income: e.income, entry: e),
-                          ),
+                          onTap: () => openEntry(context, e),
                         ),
                       ),
                   ],
