@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../format.dart';
 import '../models.dart';
 import '../store.dart';
-import '../theme.dart';
 import '../widgets.dart';
 
 /// Kuandika au kurekebisha matumizi na mapato.
