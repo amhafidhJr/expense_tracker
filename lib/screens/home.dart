@@ -160,7 +160,6 @@ class _Balance extends StatelessWidget {
                   ),
                 ),
               ),
-              ),
             ),
             const SizedBox(height: 8),
             Padding(
