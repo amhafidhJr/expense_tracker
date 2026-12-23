@@ -12,6 +12,17 @@ const _yellow = PdfColor.fromInt(0xFFFFE366);
 const _black = PdfColor.fromInt(0xFF141414);
 const _line = PdfColor.fromInt(0xFFE6E3D6);
 
+const _logo =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+    '<rect width="512" height="512" rx="116" fill="#FFE366"/>'
+    '<path d="M168 104H344a20 20 0 0 1 20 20V408L337 380L310 408L283 380'
+    'L256 408L229 380L202 408L175 380L148 408V124a20 20 0 0 1 20-20Z" '
+    'fill="#141414"/>'
+    '<rect x="188" y="264" width="36" height="64" rx="6" fill="#FFE366"/>'
+    '<rect x="238" y="214" width="36" height="114" rx="6" fill="#FFE366"/>'
+    '<rect x="288" y="160" width="36" height="168" rx="6" fill="#FFFFFF"/>'
+    '</svg>';
+
 Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
   Future<pw.Font> font(String name) async =>
       pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$name.ttf'));
@@ -49,8 +60,19 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
         ),
       ),
       build: (_) => [
-        pw.Text('Expense report', style: bold.copyWith(fontSize: 22)),
-        pw.Text(period, style: const pw.TextStyle(fontSize: 12)),
+        pw.Row(
+          children: [
+            pw.SvgImage(svg: _logo, width: 42, height: 42),
+            pw.SizedBox(width: 12),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Expense report', style: bold.copyWith(fontSize: 22)),
+                pw.Text(period, style: const pw.TextStyle(fontSize: 12)),
+              ],
+            ),
+          ],
+        ),
         pw.SizedBox(height: 14),
         pw.Row(
           children: [
