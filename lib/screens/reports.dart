@@ -382,6 +382,23 @@ class _ReportTable extends StatelessWidget {
   final List<List<String>> rows;
   final List<String> foot;
 
+  // Namba zisikatike mistari miwili kwenye simu ndogo
+  Widget _cell(
+    String text, {
+    required bool right,
+    required bool shrink,
+    required TextStyle style,
+  }) {
+    if (!shrink) return Text(text, style: style);
+    return Align(
+      alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, style: style),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     TableRow row(List<String> cells, {bool isHead = false, bool isFoot = false}) =>
@@ -402,11 +419,10 @@ class _ReportTable extends StatelessWidget {
                   horizontal: 6,
                   vertical: 11,
                 ),
-                child: Text(
+                child: _cell(
                   text,
-                  textAlign: right.contains(i)
-                      ? TextAlign.right
-                      : TextAlign.left,
+                  right: right.contains(i),
+                  shrink: isHead || i > 0,
                   style: TextStyle(
                     fontSize: isHead ? 13 : 15,
                     fontWeight: isHead || isFoot
