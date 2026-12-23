@@ -430,17 +430,6 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           ],
         ),
       },
-      // Malipo ya mkopo hayana note
-      if (_as != _SaveAs.payback) ...[
-        const SizedBox(height: 14),
-        LabeledField(
-          label: 'Note',
-          child: TextField(
-            controller: _note,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-        ),
-      ],
     ];
   }
 
