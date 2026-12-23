@@ -431,7 +431,7 @@ class CategoryPicker extends StatelessWidget {
       AnimatedDefaultTextStyle(
         duration: motion(context, 200),
         style: TextStyle(
-          fontFamily: 'Roboto',
+          fontFamily: appFont,
           fontSize: missing ? 15 : 13,
           fontWeight: missing ? FontWeight.w700 : FontWeight.w500,
           color: missing ? black : grey,
@@ -664,5 +664,267 @@ Future<bool> trySave(BuildContext context, Future<void> work) async {
       await showAlert(context, 'Not saved', 'Check your phone storage.');
     }
     return false;
+  }
+}
+
+class AmountField extends StatelessWidget {
+  const AmountField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    this.autofocus = false,
+    this.missing = false,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final bool autofocus;
+  final bool missing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          missing ? 'Write the amount' : 'Amount',
+          style: TextStyle(
+            fontSize: missing ? 15 : 13,
+            fontWeight: missing ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        TextField(
+          controller: controller,
+          autofocus: autofocus,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [MoneyInput()],
+          onChanged: (_) => onChanged(),
+          style: const TextStyle(
+            fontSize: 32,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+            fontFeatures: figures,
+          ),
+          decoration: const InputDecoration(
+            filled: false,
+            prefixText: 'TSh ',
+            prefixStyle: TextStyle(
+              fontFamily: appFont,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: black,
+            ),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            hintText: '0',
+            contentPadding: EdgeInsets.symmetric(vertical: 4),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: black, width: 1.5),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: black, width: 2.5),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class DateField extends StatelessWidget {
+  const DateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.last,
+    required this.onPick,
+    this.onClear,
+  });
+
+  final String label;
+  final DateTime? value;
+  final DateTime last;
+  final ValueChanged<DateTime> onPick;
+  final VoidCallback? onClear;
+
+  Future<void> _pick(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final now = StoreScope.read(context).now;
+    final start = value ?? now;
+    final d = await showDatePicker(
+      context: context,
+      initialDate: start,
+      firstDate: DateTime(math.min(2015, start.year)),
+      lastDate: start.isAfter(last) ? start : last,
+    );
+    if (d == null) return;
+    // Saa inabaki ile ile
+    onPick(DateTime(d.year, d.month, d.day, start.hour, start.minute));
+  }
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: label,
+    child: OutlinedButton(
+      onPressed: () => _pick(context),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: const TextStyle(fontFamily: appFont, fontSize: 15),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              value == null ? 'No date' : fullDay(value!),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (value != null && onClear != null)
+            GestureDetector(
+              onTap: onClear,
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child: Icon(Icons.close, size: 17, semanticLabel: 'No date'),
+              ),
+            )
+          else
+            const Icon(Icons.calendar_today_outlined, size: 17),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Chaguo moja kati ya machache.
+class ChoiceRow<T> extends StatelessWidget {
+  const ChoiceRow({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final String label;
+  final List<(T, String, IconData)> options;
+  final T? selected;
+  final ValueChanged<T> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: grey,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final (value, text, icon) in options)
+            ChoiceChip(
+              label: Text(text),
+              avatar: value == selected
+                  ? null
+                  : Icon(icon, size: 16, color: black),
+              selected: value == selected,
+              onSelected: (_) => onPick(value),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+class MethodPicker extends StatelessWidget {
+  const MethodPicker({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final String label;
+  final String selected;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) => ChoiceRow<String>(
+    label: label,
+    selected: selected,
+    onPick: onPick,
+    options: [
+      for (final (i, m) in payMethods.indexed)
+        (
+          m,
+          m,
+          const [
+            Icons.payments_outlined,
+            Icons.phone_android,
+            Icons.account_balance_outlined,
+          ][i],
+        ),
+    ],
+  );
+}
+
+class NoteBox extends StatelessWidget {
+  const NoteBox(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+    decoration: BoxDecoration(
+      color: lightYellow,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Note',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 3),
+        SelectableText(text, style: const TextStyle(fontSize: 15, height: 1.4)),
+      ],
+    ),
+  );
+}
+
+/// Inaweka koma wakati unaandika: 1200000 → 1,200,000
+class MoneyInput extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.replaceAll(',', '');
+    if (raw.isEmpty) return const TextEditingValue();
+    if (!RegExp(r'^\d{1,12}(\.\d{0,2})?$').hasMatch(raw)) return oldValue;
+    final parts = raw.split('.');
+    final whole = groupDigits(int.parse(parts[0]).toString());
+    final text = parts.length > 1 ? '$whole.${parts[1]}' : whole;
+
+    // Acha cursor ilipokuwa ukihesabu kutoka mwisho
+    final end = newValue.selection.end;
+    final after = end < 0 ? 0 : newValue.text.length - end;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: (text.length - after).clamp(0, text.length),
+      ),
+    );
   }
 }
