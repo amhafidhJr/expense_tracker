@@ -20,6 +20,7 @@ class PasteSmsScreen extends StatefulWidget {
 
 class _PasteSmsScreenState extends State<PasteSmsScreen> {
   final _text = TextEditingController();
+  final _note = TextEditingController();
   List<ParsedSms> _found = [];
   int _at = 0;
   String? _category;
@@ -35,6 +36,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   @override
   void dispose() {
     _text.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -66,6 +68,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     _as = _SaveAs.record;
     _loanId = null;
     _toPayId = null;
+    _note.clear();
     _due = null;
     final sms = _sms;
     _category = sms == null
@@ -85,6 +88,10 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       Navigator.pop(context);
     }
   }
+
+  // Maneno yako kwanza, kisha akaunti ya kwenye SMS
+  String _fullNote(List<String> more) =>
+      [_note.text.trim(), ...more].where((s) => s.isNotEmpty).join(', ');
 
   // Mikopo ambayo SMS hii inaweza kuilipa
   List<Loan> _openLoans(Store store, ParsedSms sms) =>
@@ -132,11 +139,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       categoryId: item.categoryId,
       method: 'SMS',
       date: sms.date ?? store.now,
-      note: [
-        item.note,
-        sms.name,
-        sms.account,
-      ].where((s) => s.isNotEmpty).join(', '),
+      note: _fullNote([item.note, sms.name, sms.account]),
       ref: sms.ref,
     );
     _saving = true;
@@ -183,7 +186,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           date: date,
           due: _due,
           method: 'Mobile money',
-          note: sms.account,
+          note: _fullNote([sms.account]),
           ref: sms.ref,
         ),
         fee: fee,
@@ -249,7 +252,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           categoryId: _category!,
           method: 'SMS',
           date: sms.date ?? store.now,
-          note: sms.account,
+          note: _fullNote([sms.account]),
           ref: sms.ref,
         );
     final ok = await trySave(context, store.save(entry));
@@ -415,6 +418,17 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           ],
         ),
       },
+      // Malipo ya mkopo hayana note
+      if (_as != _SaveAs.payback) ...[
+        const SizedBox(height: 14),
+        LabeledField(
+          label: 'Note',
+          child: TextField(
+            controller: _note,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
     ];
   }
 
