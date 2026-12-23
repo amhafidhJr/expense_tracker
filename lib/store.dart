@@ -17,10 +17,11 @@ class BackupFile {
 
 /// Kila kitu kilichomo kwenye faili la backup.
 class SavedData {
-  const SavedData(this.categories, this.entries, this.loans);
+  const SavedData(this.categories, this.entries, this.loans, this.toPay);
   final List<Category> categories;
   final List<Entry> entries;
   final List<Loan> loans;
+  final List<ToPay> toPay;
 }
 
 class MonthReport {
@@ -62,6 +63,7 @@ class Store extends ChangeNotifier {
   final DateTime Function() _clock;
   List<Entry> _entries = [];
   List<Loan> _loans = [];
+  List<ToPay> _toPay = [];
   List<Category> _categories = [...defaultCategories];
   List<BackupFile> _backups = [];
   Future<void> _writing = Future.value();
@@ -94,6 +96,7 @@ class Store extends ChangeNotifier {
   Future<void> deleteAll({required bool backups}) async {
     _entries = [];
     _loans = [];
+    _toPay = [];
     _categories = [...defaultCategories];
     await _changed();
     final folder = dir;
@@ -123,6 +126,7 @@ class Store extends ChangeNotifier {
   }
 
   List<Entry> get entries => List.unmodifiable(_entries);
+  List<ToPay> get toPay => List.unmodifiable(_toPay);
   List<Loan> get loans => List.unmodifiable(_loans);
   List<BackupFile> get backups => List.unmodifiable(_backups);
   List<Category> categories({required bool income}) =>
@@ -153,6 +157,30 @@ class Store extends ChangeNotifier {
     final t = DateTime.now().microsecondsSinceEpoch;
     _lastId = t > _lastId ? t : _lastId + 1;
     return _lastId.toRadixString(36);
+  }
+
+  Future<void> saveToPay(ToPay item) {
+    _toPay = [
+      for (final t in _toPay)
+        if (t.id != item.id) t,
+      item,
+    ];
+    return _changed();
+  }
+
+  Future<void> deleteToPay(String id) {
+    _toPay = _toPay.where((t) => t.id != id).toList();
+    return _changed();
+  }
+
+  /// Kilicholipwa kinaingia matumizi; cha kila mwezi kinasogea mbele.
+  Future<void> payItem(ToPay item, Entry entry) {
+    _entries = [..._entries, entry];
+    _toPay = [
+      for (final t in _toPay)
+        if (t.id != item.id) t else if (t.monthly) t.nextMonth(entry.date),
+    ];
+    return _changed();
   }
 
   int loansLeft({required bool given}) => _loans
@@ -265,6 +293,10 @@ class Store extends ChangeNotifier {
             ? e.copyWith(categoryId: e.income ? otherIncome : otherExpense)
             : e,
     ];
+    _toPay = [
+      for (final t in _toPay)
+        t.categoryId == id ? t.copyWith(categoryId: otherExpense) : t,
+    ];
     return _changed();
   }
 
@@ -275,6 +307,7 @@ class Store extends ChangeNotifier {
     'categories': [for (final c in _categories) c.toJson()],
     'entries': [for (final e in _entries) e.toJson()],
     'loans': [for (final l in _loans) l.toJson()],
+    'toPay': [for (final t in _toPay) t.toJson()],
   });
 
   /// Inatupa FormatException kama faili si backup ya app hii.
@@ -301,7 +334,11 @@ class Store extends ChangeNotifier {
         for (final l in j['loans'] as List? ?? const [])
           Loan.fromJson(l as Map<String, dynamic>),
       ];
-      return SavedData(categories, entries, loans);
+      final toPay = [
+        for (final t in j['toPay'] as List? ?? const [])
+          ToPay.fromJson(t as Map<String, dynamic>),
+      ];
+      return SavedData(categories, entries, loans, toPay);
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -312,10 +349,11 @@ class Store extends ChangeNotifier {
   Future<void> restore(String text) async {
     final data = readJson(text);
     // Hifadhi za sasa kwanza, ikitokea umekosea faili
-    if (_entries.isNotEmpty || _loans.isNotEmpty) await createBackup();
+    if (_entries.isNotEmpty || _loans.isNotEmpty || _toPay.isNotEmpty) await createBackup();
     _categories = data.categories;
     _entries = data.entries;
     _loans = data.loans;
+    _toPay = data.toPay;
     await _changed();
   }
 
@@ -376,6 +414,7 @@ class Store extends ChangeNotifier {
         _categories = data.categories;
         _entries = data.entries;
         _loans = data.loans;
+    _toPay = data.toPay;
         _sort();
         return;
       } on Exception {
@@ -389,6 +428,16 @@ class Store extends ChangeNotifier {
     _entries.sort((a, b) {
       final byDate = b.date.compareTo(a.date);
       return byDate != 0 ? byDate : b.id.compareTo(a.id);
+    });
+    // Cha karibu kwanza, visivyo na tarehe mwisho
+    _toPay.sort((a, b) {
+      final x = a.due, y = b.due;
+      if (x == null || y == null) {
+        if (x == null && y == null) return a.id.compareTo(b.id);
+        return x == null ? 1 : -1;
+      }
+      final byDate = x.compareTo(y);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
     });
     _loans.sort((a, b) {
       final byDate = b.date.compareTo(a.date);

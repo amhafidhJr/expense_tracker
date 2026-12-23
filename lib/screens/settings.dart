@@ -49,6 +49,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (_) => _DeleteAllDialog(
         records: store.entries.length,
         loans: store.loans.length,
+        toPay: store.toPay.length,
         backups: store.backups.length,
       ),
     );
@@ -62,7 +63,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final empty =
-        store.entries.isEmpty && store.loans.isEmpty && store.backups.isEmpty;
+        store.entries.isEmpty && store.loans.isEmpty && store.toPay.isEmpty && store.backups.isEmpty;
     return Scaffold(
       body: Column(
         children: [
@@ -194,10 +195,12 @@ class _DeleteAllDialog extends StatefulWidget {
   const _DeleteAllDialog({
     required this.records,
     required this.loans,
+    required this.toPay,
     required this.backups,
   });
   final int records;
   final int loans;
+  final int toPay;
   final int backups;
 
   @override
@@ -212,7 +215,8 @@ class _DeleteAllDialogState extends State<_DeleteAllDialog> {
     icon: Icons.delete_outline,
     title: 'Delete all data?',
     text:
-        'Records: ${widget.records}, loans: ${widget.loans}. Your own categories will be removed too. '
+        'Records: ${widget.records}, loans: ${widget.loans}, '
+        'to pay: ${widget.toPay}. Your own categories will be removed too. '
         'Your PIN stays the same. This cannot be undone.',
     extra: widget.backups == 0
         ? null

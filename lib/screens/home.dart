@@ -12,6 +12,8 @@ import 'entry_form.dart';
 import 'loan_form.dart';
 import 'paste_sms.dart';
 import 'settings.dart';
+import 'to_pay.dart';
+import 'to_pay_form.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onSeeAll, required this.onLoans});
@@ -85,6 +87,39 @@ class HomeScreen extends StatelessWidget {
                 iOwe: store.loansLeft(given: false),
                 onTap: onLoans,
               ),
+              const SizedBox(height: 4),
+              SectionTitle(
+                'To pay',
+                trailing: TextButton(
+                  onPressed: () => openPage(context, const ToPayScreen()),
+                  style: TextButton.styleFrom(
+                    foregroundColor: black,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(48, 36),
+                  ),
+                  child: Text(
+                    store.toPay.length > 2
+                        ? 'See all ${store.toPay.length}'
+                        : 'Open list',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              if (store.toPay.isEmpty)
+                AppCard(
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    leading: const RoundIcon(Icons.add),
+                    title: const Text('Add something to pay'),
+                    onTap: () => openPage(context, const ToPayFormScreen()),
+                  ),
+                )
+              else
+                ToPayCard(store.toPay.take(2).toList()),
               const SizedBox(height: 4),
               SectionTitle(
                 'Recent',
