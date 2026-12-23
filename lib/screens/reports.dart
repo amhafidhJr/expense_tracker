@@ -422,7 +422,7 @@ class _ReportTable extends StatelessWidget {
                 child: _cell(
                   text,
                   right: right.contains(i),
-                  shrink: isHead || i > 0,
+                  shrink: isHead || i > 0 || !text.contains(' '),
                   style: TextStyle(
                     fontSize: isHead ? 13 : 15,
                     fontWeight: isHead || isFoot
