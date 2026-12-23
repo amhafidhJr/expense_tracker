@@ -35,6 +35,20 @@ jobs:
           path: |
             test/screens/
             pubspec.lock
+      # Plugin portal hukataa ikiwa na watu wengi, tumia nakala ya Google kwanza
+      - name: Use the Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              google()
+              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              mavenCentral()
+              gradlePluginPortal()
+            }
+          }
+          GRADLE
       # Bila private/ tunajaribu kujenga tu, hatutoi APK
       - name: Build APK
         run: |
