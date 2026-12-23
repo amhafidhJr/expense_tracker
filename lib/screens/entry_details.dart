@@ -87,12 +87,13 @@ class _EntryDetails extends StatelessWidget {
               NoteBox(e.note),
               const SizedBox(height: 10),
             ],
-            _line(e.income ? 'Received from' : 'Category', category.name),
+            _line(e.income ? 'Type' : 'Category', category.name),
             _line(
               'Date',
               e.method == 'SMS' ? '$day, ${clockTime(e.date)}' : day,
             ),
             _line('Method', e.method),
+            if (!e.income) _line('Paid from', e.source ?? 'Not chosen'),
             if (e.fee > 0) ...[
               _line('Payment', money(e.amount)),
               _line('Fee', money(e.fee)),

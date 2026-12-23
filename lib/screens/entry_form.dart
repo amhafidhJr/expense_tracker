@@ -23,6 +23,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late final _name = TextEditingController(text: _old?.name ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _category = _old?.categoryId;
+  late String? _source = _old == null ? null : (_old.source ?? '');
   late DateTime _date = _old?.date ?? StoreScope.read(context).now;
   bool _tried = false;
   bool _saving = false;
@@ -47,7 +48,9 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _tried = true);
-    if (_cents == 0 || _category == null) {
+    final noSource =
+        !widget.income && sourceMissing(StoreScope.read(context), _source);
+    if (_cents == 0 || _category == null || noSource) {
       HapticFeedback.mediumImpact();
       return;
     }
@@ -63,6 +66,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             categoryId: _category!,
             date: _date,
             note: _note.text.trim(),
+            source: sourceToSave(_source),
           )
         : old.copyWith(
             amount: _cents,
@@ -70,6 +74,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             categoryId: _category,
             date: _date,
             note: _note.text.trim(),
+            source: () => sourceToSave(_source),
           );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
@@ -146,7 +151,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                 ],
                 FadeIn(
                   child: LabeledField(
-                    label: widget.income ? 'Details' : 'Given to',
+                    label: widget.income ? 'Who is it from' : 'Given to',
                     child: TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
@@ -154,11 +159,22 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     ),
                   ),
                 ),
+                if (!widget.income) ...[
+                  const SizedBox(height: 14),
+                  FadeIn(
+                    index: 1,
+                    child: SourceField(
+                      value: _source,
+                      missing: _tried && sourceMissing(store, _source),
+                      onPick: (v) => setState(() => _source = v),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 FadeIn(
                   index: 1,
                   child: CategoryPicker(
-                    label: widget.income ? 'Received from' : 'Category',
+                    label: widget.income ? 'Type' : 'Category',
                     categories: store.categories(income: widget.income),
                     selected: _category,
                     missing: _tried && _category == null,

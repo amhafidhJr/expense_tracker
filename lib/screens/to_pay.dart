@@ -150,7 +150,7 @@ class _ToPayRowState extends State<_ToPayRow> {
     final item = widget.item;
     final store = StoreScope.read(context);
     setState(() => _ticked = true);
-    final paid = await showDialog<(int, String)>(
+    final paid = await showDialog<(int, String, String?)>(
       context: context,
       builder: (_) => _PaidDialog(item),
     );
@@ -159,7 +159,7 @@ class _ToPayRowState extends State<_ToPayRow> {
       setState(() => _ticked = false);
       return;
     }
-    final (amount, method) = paid;
+    final (amount, method, source) = paid;
     // Safu hii inaweza kuondoka baada ya kuhifadhi
     final page = Navigator.of(context).context;
     final entry = Entry(
@@ -171,6 +171,7 @@ class _ToPayRowState extends State<_ToPayRow> {
       method: method,
       date: store.now,
       note: item.note,
+      source: source,
     );
     final ok = await trySave(context, store.payItem(item, entry));
     if (mounted) setState(() => _ticked = false);
@@ -313,7 +314,9 @@ class _PaidDialogState extends State<_PaidDialog> {
     text: widget.item.amount == 0 ? '' : money(widget.item.amount),
   );
   String _method = payMethods.first;
+  String? _source;
   bool _missing = false;
+  bool _noSource = false;
 
   @override
   void dispose() {
@@ -323,11 +326,15 @@ class _PaidDialogState extends State<_PaidDialog> {
 
   void _paid() {
     final cents = parseMoney(_amount.text) ?? 0;
-    if (cents == 0) {
-      setState(() => _missing = true);
+    final noSource = sourceMissing(StoreScope.read(context), _source);
+    if (cents == 0 || noSource) {
+      setState(() {
+        _missing = cents == 0;
+        _noSource = noSource;
+      });
       return;
     }
-    Navigator.pop(context, (cents, _method));
+    Navigator.pop(context, (cents, _method, sourceToSave(_source)));
   }
 
   @override
@@ -355,6 +362,15 @@ class _PaidDialogState extends State<_PaidDialog> {
                 fontFeatures: figures,
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          SourceField(
+            value: _source,
+            missing: _noSource,
+            onPick: (v) => setState(() {
+              _source = v;
+              _noSource = false;
+            }),
           ),
           const SizedBox(height: 12),
           MethodPicker(

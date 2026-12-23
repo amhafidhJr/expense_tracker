@@ -10,10 +10,15 @@ Entry _e(int day, String name, String category, int shillings, String method) =>
       categoryId: category,
       method: method,
       date: DateTime(2026, 12, day, 10),
+      source: switch (name) {
+        'TRA' || 'Extra work' || 'Airtime and data' => null,
+        'Mama' || 'Juma' || 'Lunch' => 'Extra work',
+        _ => 'TRA',
+      },
     );
 
 final sampleEntries = [
-  _e(1, 'Salary', 'salary', 1200000, 'SMS'),
+  _e(1, 'TRA', 'salary', 1200000, 'SMS'),
   _e(2, 'House rent', 'rent', 300000, 'SMS'),
   _e(3, 'Electricity', 'bills', 50000, 'SMS'),
   _e(5, 'Market', 'food', 85000, 'Cash'),
