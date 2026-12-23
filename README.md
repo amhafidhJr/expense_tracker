@@ -2,6 +2,10 @@
 
 A personal expense tracker for Android, built with Flutter. Records stay on the phone.
 
+![My Expenses: front page, loans, loan details and records](docs/screens.png)
+
+The pictures show sample data.
+
 ## Get the APK
 
 Every push to `main` builds a new APK. Open **Releases** on this repository and download `my-expenses.apk`. New versions install over the old one and keep your records.
