@@ -20,9 +20,7 @@ class EntryFormScreen extends StatefulWidget {
 
 class _EntryFormScreenState extends State<EntryFormScreen> {
   late final Entry? _old = widget.entry;
-  late final _amount = TextEditingController(
-    text: _amountText(widget.entry),
-  );
+  late final _amount = TextEditingController(text: _amountText(widget.entry));
   late final _name = TextEditingController(text: _old?.name ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _category = _old?.categoryId;

@@ -5,7 +5,7 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'entry_form.dart';
+import 'entry_details.dart';
 
 enum _Show { all, spent, received }
 
@@ -36,18 +36,6 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return '${e.name} $category ${e.note} ${e.ref ?? ''}'
         .toLowerCase()
         .contains(q);
-  }
-
-  Future<void> _delete(Store store, Entry e) async {
-    final yes = await confirm(
-      context,
-      title: 'Delete record?',
-      text: 'TSh ${money(e.total)}${e.name.isEmpty ? '' : ', ${e.name}'}',
-      action: 'Delete',
-    );
-    if (!yes || !mounted) return;
-    final ok = await trySave(context, store.delete(e.id));
-    if (ok && mounted) await showSuccess(context, 'Record deleted');
   }
 
   String _dayName(DateTime day, DateTime now) {
@@ -86,17 +74,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 ),
                 // Ufutaji unafanywa na modal, si kwa kutelezesha
                 confirmDismiss: (_) async {
-                  await _delete(store, e);
+                  await deleteEntry(context, e);
                   return false;
                 },
                 child: EntryTile(
                   e,
                   showDate: false,
                   last: i == list.length - 1,
-                  onTap: () => openPage(
-                    context,
-                    EntryFormScreen(income: e.income, entry: e),
-                  ),
+                  onTap: () => openEntry(context, e),
                 ),
               ),
           ],

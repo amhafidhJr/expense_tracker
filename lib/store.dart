@@ -48,7 +48,8 @@ class MonthReport {
 }
 
 class Store extends ChangeNotifier {
-  Store({this.dir, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  Store({this.dir, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final Directory? dir;
   final DateTime Function() _clock;

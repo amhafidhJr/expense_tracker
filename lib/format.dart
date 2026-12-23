@@ -12,10 +12,8 @@ String money(int cents) {
   return cents < 0 ? '−$text' : text;
 }
 
-String groupDigits(String digits) => digits.replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => ',',
-);
+String groupDigits(String digits) =>
+    digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 /// Inarudisha null kama si namba sahihi.
 int? parseMoney(String text) {
@@ -26,7 +24,8 @@ int? parseMoney(String text) {
   return int.parse(m.group(1)!) * 100 + int.parse(cents);
 }
 
-String shortDay(DateTime d) => '${d.day} ${_months[d.month - 1].substring(0, 3)}';
+String shortDay(DateTime d) =>
+    '${d.day} ${_months[d.month - 1].substring(0, 3)}';
 String fullDay(DateTime d) => '${shortDay(d)} ${d.year}';
 String monthName(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 String shortMonth(DateTime d) =>

@@ -29,7 +29,13 @@ void main() {
       (lipaConfirmed, 8300000, 'John Peter Mushi', '51200000', null),
       (lipaAccepted, 8300000, 'John Peter Mushi', '51200000', 0),
       (sentAccepted, 43300000, 'Daudi Moshi', 'Mixx by Yas (0700000000)', 0),
-      (sentConfirmed, 43300000, 'Daudi Moshi', 'Mixx by Yas (0700000000)', null),
+      (
+        sentConfirmed,
+        43300000,
+        'Daudi Moshi',
+        'Mixx by Yas (0700000000)',
+        null,
+      ),
     ]) {
       final s = parseSms(text).single;
       expect(s.income, isFalse);

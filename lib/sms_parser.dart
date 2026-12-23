@@ -129,13 +129,23 @@ DateTime? _readDate(String text) {
   final iso = _isoDate.firstMatch(text);
   if (iso != null) {
     return _validDate(
-      n(iso, 1), n(iso, 2), n(iso, 3), n(iso, 4), n(iso, 5), n(iso, 6), //
+      n(iso, 1),
+      n(iso, 2),
+      n(iso, 3),
+      n(iso, 4),
+      n(iso, 5),
+      n(iso, 6), //
     );
   }
   final slash = _slashDate.firstMatch(text);
   if (slash != null) {
     return _validDate(
-      n(slash, 3), n(slash, 2), n(slash, 1), n(slash, 4), n(slash, 5), 0, //
+      n(slash, 3),
+      n(slash, 2),
+      n(slash, 1),
+      n(slash, 4),
+      n(slash, 5),
+      0, //
     );
   }
   return null;

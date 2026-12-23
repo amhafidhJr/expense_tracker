@@ -400,50 +400,50 @@ class _ReportTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    TableRow row(List<String> cells, {bool isHead = false, bool isFoot = false}) =>
-        TableRow(
-          decoration: BoxDecoration(
-            color: isHead ? lightYellow : null,
-            border: Border(
-              bottom: isFoot
-                  ? BorderSide.none
-                  : BorderSide(color: isHead ? black : line),
-              top: isFoot ? const BorderSide(color: black) : BorderSide.none,
+    TableRow row(
+      List<String> cells, {
+      bool isHead = false,
+      bool isFoot = false,
+    }) => TableRow(
+      decoration: BoxDecoration(
+        color: isHead ? lightYellow : null,
+        border: Border(
+          bottom: isFoot
+              ? BorderSide.none
+              : BorderSide(color: isHead ? black : line),
+          top: isFoot ? const BorderSide(color: black) : BorderSide.none,
+        ),
+      ),
+      children: [
+        for (final (i, text) in cells.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: _cell(
+              text,
+              right: right.contains(i),
+              shrink: isHead || i > 0 || !text.contains(' '),
+              style: TextStyle(
+                fontSize: isHead ? 12 : 14,
+                fontWeight: isHead || isFoot
+                    ? FontWeight.w700
+                    : (i == 0 ? FontWeight.w500 : FontWeight.w400),
+                fontFeatures: figures,
+              ),
             ),
           ),
-          children: [
-            for (final (i, text) in cells.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 9,
-                ),
-                child: _cell(
-                  text,
-                  right: right.contains(i),
-                  shrink: isHead || i > 0 || !text.contains(' '),
-                  style: TextStyle(
-                    fontSize: isHead ? 12 : 14,
-                    fontWeight: isHead || isFoot
-                        ? FontWeight.w700
-                        : (i == 0 ? FontWeight.w500 : FontWeight.w400),
-                    fontFeatures: figures,
-                  ),
-                ),
-              ),
-          ],
-        );
+      ],
+    );
     return FadeIn(
       child: AppCard(
         child: Table(
-        columnWidths: {
-          for (final (i, w) in widths.indexed) i: FlexColumnWidth(w),
-        },
-        children: [
-          row(head, isHead: true),
-          for (final cells in rows) row(cells),
-          row(foot, isFoot: true),
-        ],
+          columnWidths: {
+            for (final (i, w) in widths.indexed) i: FlexColumnWidth(w),
+          },
+          children: [
+            row(head, isHead: true),
+            for (final cells in rows) row(cells),
+            row(foot, isFoot: true),
+          ],
         ),
       ),
     );

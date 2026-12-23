@@ -60,7 +60,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     final sms = _sms;
     _category = sms == null
         ? null
-        : StoreScope.read(context).lastCategoryFor(sms.name, income: sms.income);
+        : StoreScope.read(
+            context,
+          ).lastCategoryFor(sms.name, income: sms.income);
   }
 
   void _next() {
@@ -218,7 +220,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
 
   Widget _result(ParsedSms? sms, Entry? old) {
     if (sms == null) {
-      if (_text.text.trim().isEmpty) return const SizedBox(width: double.infinity);
+      if (_text.text.trim().isEmpty) {
+        return const SizedBox(width: double.infinity);
+      }
       return Column(
         key: const ValueKey('none'),
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -67,7 +67,10 @@ class FadeIn extends StatelessWidget {
       child: child,
       builder: (_, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 16 * (1 - t)),
+          child: child,
+        ),
       ),
     );
   }
@@ -167,10 +170,7 @@ class _LogoPainter extends CustomPainter {
     final k = Paint()..color = black;
     final w = Paint()..color = Colors.white;
     RRect box(double l, double t, double wd, double h, double r) =>
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(l, t, wd, h),
-          Radius.circular(r),
-        );
+        RRect.fromRectAndRadius(Rect.fromLTWH(l, t, wd, h), Radius.circular(r));
     canvas.drawRRect(box(0, 0, 512, 512, 116), y);
     final receipt = Path()
       ..moveTo(168, 104)
@@ -215,7 +215,12 @@ class YellowTop extends StatelessWidget {
 }
 
 class TopBar extends StatelessWidget {
-  const TopBar(this.title, {super.key, this.back = false, this.actions = const []});
+  const TopBar(
+    this.title, {
+    super.key,
+    this.back = false,
+    this.actions = const [],
+  });
 
   final String title;
   final bool back;
@@ -541,7 +546,9 @@ class ModalCard extends StatelessWidget {
     tween: Tween(begin: 0, end: 1),
     duration: motion(context, 620),
     builder: (_, t, _) => Transform.scale(
-      scale: .6 + .4 * Curves.easeOutBack.transform((t / .6).clamp(0, 1).toDouble()),
+      scale:
+          .6 +
+          .4 * Curves.easeOutBack.transform((t / .6).clamp(0, 1).toDouble()),
       child: Container(
         width: 60,
         height: 60,

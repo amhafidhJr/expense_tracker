@@ -4,6 +4,7 @@ import '../format.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'entry_details.dart';
 import 'entry_form.dart';
 import 'paste_sms.dart';
 import 'settings.dart';
@@ -75,10 +76,7 @@ class HomeScreen extends StatelessWidget {
                         child: EntryTile(
                           e,
                           last: i == recent.length - 1,
-                          onTap: () => openPage(
-                            context,
-                            EntryFormScreen(income: e.income, entry: e),
-                          ),
+                          onTap: () => openEntry(context, e),
                         ),
                       ),
                   ],
@@ -153,12 +151,13 @@ class _Balance extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: ColoredBox(
-                color: Colors.white,
-                child: SizedBox(
-                  height: 8,
-                  child: GrowBar(value: used, color: black, height: 8),
+                borderRadius: BorderRadius.circular(4),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: SizedBox(
+                    height: 8,
+                    child: GrowBar(value: used, color: black, height: 8),
+                  ),
                 ),
               ),
               ),
@@ -167,10 +166,10 @@ class _Balance extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: Row(
-              children: [
-                _sum('Spent', r.spent, CrossAxisAlignment.start),
-                _sum('Received', r.received, CrossAxisAlignment.end),
-              ],
+                children: [
+                  _sum('Spent', r.spent, CrossAxisAlignment.start),
+                  _sum('Received', r.received, CrossAxisAlignment.end),
+                ],
               ),
             ),
           ],
@@ -194,7 +193,12 @@ class _Balance extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action(this.label, this.icon, {required this.onTap, this.dark = false});
+  const _Action(
+    this.label,
+    this.icon, {
+    required this.onTap,
+    this.dark = false,
+  });
 
   final String label;
   final IconData icon;

@@ -198,10 +198,7 @@ class _BackupScreenState extends State<BackupScreen> {
                             ),
                             subtitle: Text(
                               '${fullDay(b.saved)}, ${clockTime(b.saved)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: grey,
-                              ),
+                              style: const TextStyle(fontSize: 12, color: grey),
                             ),
                             onTap: _busy ? null : () => _open(b),
                           ),
