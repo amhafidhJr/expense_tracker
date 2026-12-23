@@ -349,7 +349,8 @@ class Store extends ChangeNotifier {
   Future<void> restore(String text) async {
     final data = readJson(text);
     // Hifadhi za sasa kwanza, ikitokea umekosea faili
-    if (_entries.isNotEmpty || _loans.isNotEmpty || _toPay.isNotEmpty) await createBackup();
+    if (_entries.isNotEmpty || _loans.isNotEmpty || _toPay.isNotEmpty)
+      await createBackup();
     _categories = data.categories;
     _entries = data.entries;
     _loans = data.loans;
@@ -414,7 +415,7 @@ class Store extends ChangeNotifier {
         _categories = data.categories;
         _entries = data.entries;
         _loans = data.loans;
-    _toPay = data.toPay;
+        _toPay = data.toPay;
         _sort();
         return;
       } on Exception {

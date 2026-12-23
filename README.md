@@ -2,7 +2,7 @@
 
 A personal expense tracker for Android, built with Flutter. Records stay on the phone.
 
-![My Expenses: front page, loans, loan details and records](docs/screens.png)
+![My Expenses: front page, to pay list, loans and records](docs/screens.png)
 
 The pictures show sample data.
 

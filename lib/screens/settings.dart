@@ -63,7 +63,10 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final empty =
-        store.entries.isEmpty && store.loans.isEmpty && store.toPay.isEmpty && store.backups.isEmpty;
+        store.entries.isEmpty &&
+        store.loans.isEmpty &&
+        store.toPay.isEmpty &&
+        store.backups.isEmpty;
     return Scaffold(
       body: Column(
         children: [
