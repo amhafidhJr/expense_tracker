@@ -1,0 +1,200 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../format.dart';
+import '../store.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class BackupScreen extends StatefulWidget {
+  const BackupScreen({super.key});
+
+  @override
+  State<BackupScreen> createState() => _BackupScreenState();
+}
+
+class _BackupScreenState extends State<BackupScreen> {
+  bool _busy = false;
+
+  // Zuia kubonyeza mara mbili
+  Future<void> _run(Future<void> Function() work, String error) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await work();
+    } catch (_) {
+      if (mounted) showMessage(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _share(File file) => Share.shareXFiles([
+    XFile(file.path, mimeType: 'application/json'),
+  ], subject: 'My Expenses backup');
+
+  Future<void> _save() => _run(() async {
+    final file = await StoreScope.read(context).createBackup();
+    if (file != null) await _share(file);
+  }, 'Could not save the backup.');
+
+  Future<void> _pickFile() => _run(() async {
+    final result = await FilePicker.platform.pickFiles(withData: true);
+    final bytes = result?.files.single.bytes;
+    if (bytes == null) return;
+    await _restore(utf8.decode(bytes));
+  }, 'This file is not a My Expenses backup.');
+
+  Future<void> _restoreSaved(File file) => _run(
+    () async => _restore(await file.readAsString()),
+    'This backup could not be opened.',
+  );
+
+  Future<void> _restore(String text) async {
+    final (_, entries) = Store.readJson(text);
+    if (!mounted) return;
+    final store = StoreScope.read(context);
+    final yes = await confirm(
+      context,
+      title: 'Restore backup?',
+      text:
+          'It has ${entries.length} records and will replace the '
+          '${store.entries.length} records in the app now.',
+      action: 'Restore',
+    );
+    if (!yes) return;
+    await store.restore(text);
+    if (mounted) showSaved(context);
+  }
+
+  Future<void> _open(BackupFile b) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Send a copy'),
+              onTap: () => Navigator.pop(context, 'share'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.restore),
+              title: const Text('Restore'),
+              onTap: () => Navigator.pop(context, 'restore'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'share') {
+      await _run(() => _share(b.file), 'Could not share the backup.');
+    } else if (action == 'restore') {
+      await _restoreSaved(b.file);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final backups = StoreScope.of(context).backups;
+    return Scaffold(
+      body: Column(
+        children: [
+          YellowTop(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const TopBar('Backup', back: true),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Last backup',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        backups.isEmpty
+                            ? 'Not yet'
+                            : fullDay(backups.first.saved),
+                        style: const TextStyle(
+                          fontSize: 34,
+                          height: 1.25,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              children: [
+                PressScale(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _save,
+                    icon: const Icon(Icons.upload),
+                    label: const Text('Save backup'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                PressScale(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickFile,
+                    icon: const Icon(Icons.download),
+                    label: const Text('Restore backup'),
+                  ),
+                ),
+                if (backups.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 28, bottom: 4),
+                    child: Text(
+                      'Saved backups',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                for (final (i, b) in backups.indexed)
+                  FadeIn(
+                    key: ValueKey(b.name),
+                    index: i,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      shape: const Border(bottom: BorderSide(color: line)),
+                      leading: const RoundIcon(Icons.description_outlined),
+                      title: Text(
+                        b.name.replaceAll('.json', ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${fullDay(b.saved)}, ${clockTime(b.saved)}',
+                        style: const TextStyle(color: grey),
+                      ),
+                      onTap: _busy ? null : () => _open(b),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

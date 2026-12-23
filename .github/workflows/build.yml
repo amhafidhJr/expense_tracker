@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.7
+          cache: true
+      # Inaongeza faili za Android zinazokosekana tu, haibadilishi zetu
+      - run: flutter create --platforms=android --org com.amhafidh --project-name my_expenses .
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test --update-goldens --dart-define=APP_PIN=2468
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: test/screens/
+      # Bila private/ tunajaribu kujenga tu, hatutoi APK
+      - name: Build APK
+        run: |
+          if [ -f private/pin.json ] && [ -f private/app-key.jks ]; then
+            PIN="--dart-define-from-file=private/pin.json"
+          else
+            PIN="--dart-define=APP_PIN=2468"
+          fi
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} "$PIN"
+      - name: Release
+        if: github.event.repository.private && hashFiles('private/pin.json', 'private/app-key.jks') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk my-expenses.apk
+          gh release create "v1.0.${{ github.run_number }}" my-expenses.apk \
+            --title "My Expenses 1.0.${{ github.run_number }}" \
+            --notes "Download my-expenses.apk and open it on your phone."

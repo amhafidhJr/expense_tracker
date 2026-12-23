@@ -1,0 +1,434 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
+
+import '../format.dart';
+import '../pdf_report.dart';
+import '../store.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class ReportsScreen extends StatefulWidget {
+  const ReportsScreen({super.key});
+
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen> {
+  DateTime? _picked;
+  bool _table = false;
+  bool _printing = false;
+
+  Future<void> _pickMonth(Store store, DateTime current) async {
+    final month = await showModalBottomSheet<DateTime>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final m in store.months)
+              ListTile(
+                title: Text(monthName(m)),
+                trailing: m == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, m),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (month != null && mounted) setState(() => _picked = month);
+  }
+
+  Future<void> _print(Store store, MonthReport report) async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    try {
+      final month = report.month;
+      await Printing.layoutPdf(
+        name: 'Expense report ${month.year}-${two(month.month)}',
+        onLayout: (_) => buildReportPdf(store, report),
+      );
+    } catch (_) {
+      if (mounted) showMessage(context, 'Could not open printing.');
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final month = _picked ?? monthOf(store.now);
+    final report = store.report(month);
+    return Column(
+      children: [
+        YellowTop(
+          child: TopBar(
+            'Reports',
+            actions: [
+              TextButton.icon(
+                onPressed: () => _pickMonth(store, month),
+                style: TextButton.styleFrom(
+                  foregroundColor: black,
+                  minimumSize: const Size(48, 48),
+                ),
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.expand_more),
+                label: Text(
+                  shortMonth(month),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Print report',
+                onPressed: report.entries.isEmpty || _printing
+                    ? null
+                    : () => _print(store, report),
+                icon: const Icon(Icons.print_outlined),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                minimumSize: const Size(64, 46),
+                backgroundColor: Colors.white,
+                foregroundColor: black,
+                selectedBackgroundColor: black,
+                selectedForegroundColor: yellow,
+                side: const BorderSide(color: black, width: 1.5),
+                textStyle: const TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.bar_chart, size: 18),
+                  label: Text('Charts'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.table_rows_outlined, size: 18),
+                  label: Text('Table'),
+                ),
+              ],
+              selected: {_table},
+              onSelectionChanged: (s) => setState(() => _table = s.first),
+            ),
+          ),
+        ),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: motion(context, 260),
+            child: ListView(
+              key: ValueKey('$month $_table'),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              children: [
+                if (report.entries.isEmpty)
+                  const EmptyNote('No records this month')
+                else if (_table)
+                  ..._tables(report)
+                else
+                  ..._charts(report),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _charts(MonthReport r) {
+    final top = math.max(1, math.max(r.received, r.spent));
+    final biggest = r.byCategory.isEmpty ? 1 : r.byCategory.first.$2;
+    return [
+      const _Title('Received and spent'),
+      _BarRow(label: 'Received', value: r.received / top, text: money(r.received)),
+      _BarRow(
+        label: 'Spent',
+        value: r.spent / top,
+        text: money(r.spent),
+        dark: true,
+      ),
+      if (r.byCategory.isNotEmpty) ...[
+        const _Title('Spent by category'),
+        for (final (i, (c, sum, _)) in r.byCategory.indexed)
+          _BarRow(
+            label: c.name,
+            value: sum / biggest,
+            text: money(sum),
+            share: '${r.share(sum)}%',
+            dark: i == 0,
+          ),
+        const _Title('Spent by week'),
+        _Weeks(r),
+      ],
+    ];
+  }
+
+  List<Widget> _tables(MonthReport r) => [
+    if (r.byCategory.isNotEmpty) ...[
+      const _Title('Spent'),
+      _ReportTable(
+        widths: const [32, 21, 29, 18],
+        right: const {1, 2, 3},
+        head: const ['Category', 'Records', 'Amount', 'Share'],
+        rows: [
+          for (final (c, sum, count) in r.byCategory)
+            [c.name, '$count', money(sum), '${r.share(sum)}%'],
+        ],
+        foot: ['Total', '${r.spentCount}', money(r.spent), '100%'],
+      ),
+    ],
+    if (r.received > 0) ...[
+      const _Title('Received'),
+      _ReportTable(
+        widths: const [42, 24, 34],
+        right: const {2},
+        head: const ['From', 'Date', 'Amount'],
+        rows: [
+          for (final e in r.entries.where((e) => e.income))
+            [
+              e.name.isEmpty
+                  ? StoreScope.read(
+                      context,
+                    ).category(e.categoryId, income: true).name
+                  : e.name,
+              shortDay(e.date),
+              money(e.total),
+            ],
+        ],
+        foot: ['Total', '', money(r.received)],
+      ),
+    ],
+  ];
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10, bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _BarRow extends StatelessWidget {
+  const _BarRow({
+    required this.label,
+    required this.value,
+    required this.text,
+    this.share,
+    this.dark = false,
+  });
+
+  final String label;
+  final double value;
+  final String text;
+  final String? share;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 74,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: GrowBar(value: value, color: dark ? black : yellow),
+        ),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 68),
+          child: Text(
+            text,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              fontFeatures: figures,
+            ),
+          ),
+        ),
+        if (share != null)
+          SizedBox(
+            width: 42,
+            child: Text(
+              share!,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 14, color: grey),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Weeks extends StatelessWidget {
+  const _Weeks(this.report);
+  final MonthReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final weeks = report.weeks;
+    final top = math.max(1, weeks.reduce(math.max));
+    final labels = ['1–7', '8–14', '15–21', '22–${lastDay(report.month)}'];
+    Widget cell(Widget child) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: child,
+      ),
+    );
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final v in weeks)
+              cell(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        money(v),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: v / top),
+                      duration: motion(context, 750),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, t, _) => Container(
+                        width: 52,
+                        height: 100 * t,
+                        decoration: BoxDecoration(
+                          color: v == top ? black : yellow,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        Container(height: 1.5, color: black),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            for (final label in labels)
+              cell(
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: grey),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReportTable extends StatelessWidget {
+  const _ReportTable({
+    required this.widths,
+    required this.right,
+    required this.head,
+    required this.rows,
+    required this.foot,
+  });
+
+  final List<double> widths;
+  final Set<int> right;
+  final List<String> head;
+  final List<List<String>> rows;
+  final List<String> foot;
+
+  @override
+  Widget build(BuildContext context) {
+    TableRow row(List<String> cells, {bool isHead = false, bool isFoot = false}) =>
+        TableRow(
+          decoration: BoxDecoration(
+            color: isHead ? lightYellow : null,
+            border: Border(
+              bottom: isFoot
+                  ? BorderSide.none
+                  : BorderSide(color: isHead ? black : line),
+              top: isFoot ? const BorderSide(color: black) : BorderSide.none,
+            ),
+          ),
+          children: [
+            for (final (i, text) in cells.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 11,
+                ),
+                child: Text(
+                  text,
+                  textAlign: right.contains(i)
+                      ? TextAlign.right
+                      : TextAlign.left,
+                  style: TextStyle(
+                    fontSize: isHead ? 13 : 15,
+                    fontWeight: isHead || isFoot
+                        ? FontWeight.w700
+                        : (i == 0 ? FontWeight.w500 : FontWeight.w400),
+                    fontFeatures: figures,
+                  ),
+                ),
+              ),
+          ],
+        );
+    return FadeIn(
+      child: Table(
+        columnWidths: {
+          for (final (i, w) in widths.indexed) i: FlexColumnWidth(w),
+        },
+        children: [
+          row(head, isHead: true),
+          for (final cells in rows) row(cells),
+          row(foot, isFoot: true),
+        ],
+      ),
+    );
+  }
+}

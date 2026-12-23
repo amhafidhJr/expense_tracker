@@ -1,0 +1,302 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'format.dart';
+import 'models.dart';
+
+class BackupFile {
+  const BackupFile(this.file, this.saved);
+  final File file;
+  final DateTime saved;
+
+  String get name => file.uri.pathSegments.last;
+}
+
+class MonthReport {
+  MonthReport(this.month, this.entries, List<Category> categories) {
+    for (final e in entries) {
+      if (e.income) {
+        received += e.total;
+        continue;
+      }
+      spent += e.total;
+      weeks[((e.date.day - 1) ~/ 7).clamp(0, 3)] += e.total;
+      _sums[e.categoryId] = (_sums[e.categoryId] ?? 0) + e.total;
+      _counts[e.categoryId] = (_counts[e.categoryId] ?? 0) + 1;
+    }
+    byCategory = [
+      for (final c in categories)
+        if (_sums.containsKey(c.id)) (c, _sums[c.id]!, _counts[c.id]!),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+  }
+
+  final DateTime month;
+  final List<Entry> entries;
+  final List<int> weeks = [0, 0, 0, 0];
+  final Map<String, int> _sums = {};
+  final Map<String, int> _counts = {};
+  int received = 0;
+  int spent = 0;
+  late final List<(Category, int, int)> byCategory;
+
+  int get balance => received - spent;
+  int get spentCount => entries.where((e) => !e.income).length;
+  int share(int amount) => spent == 0 ? 0 : (amount * 100 / spent).round();
+}
+
+class Store extends ChangeNotifier {
+  Store({this.dir, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final Directory? dir;
+  final DateTime Function() _clock;
+  List<Entry> _entries = [];
+  List<Category> _categories = [...defaultCategories];
+  List<BackupFile> _backups = [];
+  Future<void> _writing = Future.value();
+  int _lastId = 0;
+
+  static Future<Store> open() async {
+    final store = Store(dir: await getApplicationDocumentsDirectory());
+    await store.load();
+    return store;
+  }
+
+  DateTime get now => _clock();
+  List<Entry> get entries => List.unmodifiable(_entries);
+  List<BackupFile> get backups => List.unmodifiable(_backups);
+  List<Category> categories({required bool income}) =>
+      _categories.where((c) => c.income == income).toList();
+
+  Category category(String id, {required bool income}) {
+    final fallback = income ? otherIncome : otherExpense;
+    return _categories.firstWhere(
+      (c) => c.id == id,
+      orElse: () => _categories.firstWhere((c) => c.id == fallback),
+    );
+  }
+
+  MonthReport report(DateTime month) => MonthReport(
+    month,
+    _entries
+        .where((e) => e.date.year == month.year && e.date.month == month.month)
+        .toList(),
+    categories(income: false),
+  );
+
+  List<DateTime> get months {
+    final all = {monthOf(now), for (final e in _entries) monthOf(e.date)};
+    return all.toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  String newId() {
+    final t = DateTime.now().microsecondsSinceEpoch;
+    _lastId = t > _lastId ? t : _lastId + 1;
+    return _lastId.toRadixString(36);
+  }
+
+  Entry? findByRef(String? ref) {
+    if (ref == null) return null;
+    for (final e in _entries) {
+      if (e.ref == ref) return e;
+    }
+    return null;
+  }
+
+  /// Aina iliyotumika mara ya mwisho kwa jina hili.
+  String? lastCategoryFor(String name, {required bool income}) {
+    if (name.isEmpty) return null;
+    for (final e in _entries) {
+      if (e.income == income && e.name.toLowerCase() == name.toLowerCase()) {
+        return e.categoryId;
+      }
+    }
+    return null;
+  }
+
+  // Inaongeza mpya au kubadilisha iliyopo
+  Future<void> save(Entry entry) {
+    _entries = [
+      for (final e in _entries)
+        if (e.id != entry.id) e,
+      entry,
+    ];
+    return _changed();
+  }
+
+  Future<void> delete(String id) {
+    _entries = _entries.where((e) => e.id != id).toList();
+    return _changed();
+  }
+
+  bool categoryExists(String name, {String? exceptId}) => _categories.any(
+    (c) =>
+        !c.income &&
+        c.id != exceptId &&
+        c.name.toLowerCase() == name.trim().toLowerCase(),
+  );
+
+  Future<void> addCategory(String name) {
+    final other = _categories.indexWhere((c) => c.id == otherExpense);
+    _categories = [..._categories]
+      ..insert(other, Category('c-${newId()}', name.trim()));
+    return _changed();
+  }
+
+  Future<void> renameCategory(String id, String name) {
+    _categories = [
+      for (final c in _categories) c.id == id ? c.rename(name.trim()) : c,
+    ];
+    return _changed();
+  }
+
+  // Rekodi zake zinahamia "Other"
+  Future<void> deleteCategory(String id) {
+    if (id == otherExpense || id == otherIncome) return Future.value();
+    _categories = _categories.where((c) => c.id != id).toList();
+    _entries = [
+      for (final e in _entries)
+        e.categoryId == id
+            ? e.copyWith(categoryId: e.income ? otherIncome : otherExpense)
+            : e,
+    ];
+    return _changed();
+  }
+
+  String exportJson() => jsonEncode({
+    'app': 'my_expenses',
+    'version': 1,
+    'savedAt': now.toIso8601String(),
+    'categories': [for (final c in _categories) c.toJson()],
+    'entries': [for (final e in _entries) e.toJson()],
+  });
+
+  /// Inatupa FormatException kama faili si backup ya app hii.
+  static (List<Category>, List<Entry>) readJson(String text) {
+    try {
+      final j = jsonDecode(text) as Map<String, dynamic>;
+      if (j['app'] != 'my_expenses') throw const FormatException('Not ours');
+      final categories = [
+        for (final c in j['categories'] as List)
+          Category.fromJson(c as Map<String, dynamic>),
+      ];
+      for (final need in defaultCategories) {
+        final must = need.id == otherExpense || need.id == otherIncome;
+        if (must && !categories.any((c) => c.id == need.id)) {
+          categories.add(need);
+        }
+      }
+      final entries = [
+        for (final e in j['entries'] as List)
+          Entry.fromJson(e as Map<String, dynamic>),
+      ];
+      return (categories, entries);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Damaged backup');
+    }
+  }
+
+  Future<void> restore(String text) async {
+    final (categories, entries) = readJson(text);
+    // Hifadhi za sasa kwanza, ikitokea umekosea faili
+    if (_entries.isNotEmpty) await createBackup();
+    _categories = categories;
+    _entries = entries;
+    await _changed();
+  }
+
+  Future<File?> createBackup() async {
+    final folder = dir;
+    if (folder == null) return null;
+    final d = now;
+    final stamp =
+        '${d.year}-${two(d.month)}-${two(d.day)}-'
+        '${two(d.hour)}${two(d.minute)}${two(d.second)}';
+    final file = File('${folder.path}/backups/my-expenses-$stamp.json');
+    await file.parent.create(recursive: true);
+    await file.writeAsString(exportJson(), flush: true);
+    await _readBackups();
+    for (final old in _backups.skip(10).toList()) {
+      await old.file.delete();
+    }
+    await _readBackups();
+    notifyListeners();
+    return file;
+  }
+
+  Future<void> _readBackups() async {
+    final folder = Directory('${dir!.path}/backups');
+    if (!await folder.exists()) {
+      _backups = [];
+      return;
+    }
+    final found = <BackupFile>[];
+    await for (final f in folder.list()) {
+      if (f is File && f.path.endsWith('.json')) {
+        found.add(BackupFile(f, await f.lastModified()));
+      }
+    }
+    found.sort((a, b) => b.name.compareTo(a.name));
+    _backups = found;
+  }
+
+  File get _file => File('${dir!.path}/data.json');
+  File get _previous => File('${dir!.path}/data.previous.json');
+
+  Future<void> load() async {
+    if (dir == null) return;
+    await _readBackups();
+    for (final file in [_file, _previous]) {
+      if (!await file.exists()) continue;
+      try {
+        final (categories, entries) = readJson(await file.readAsString());
+        _categories = categories;
+        _entries = entries;
+        _sort();
+        return;
+      } on Exception {
+        // Weka nakala ya faili bovu, jaribu la awali
+        await file.copy('${file.path}.damaged');
+      }
+    }
+  }
+
+  void _sort() => _entries.sort((a, b) {
+    final byDate = b.date.compareTo(a.date);
+    return byDate != 0 ? byDate : b.id.compareTo(a.id);
+  });
+
+  Future<void> _changed() {
+    _sort();
+    notifyListeners();
+    if (dir == null) return Future.value();
+    final text = exportJson();
+    // Andika moja baada ya nyingine
+    final next = _writing.catchError((_) {}).then((_) => _write(text));
+    _writing = next;
+    return next;
+  }
+
+  // Andika pembeni kwanza ili data isiharibike katikati
+  Future<void> _write(String text) async {
+    final temp = File('${dir!.path}/data.new.json');
+    await temp.writeAsString(text, flush: true);
+    if (await _file.exists()) await _file.copy(_previous.path);
+    await temp.rename(_file.path);
+  }
+}
+
+class StoreScope extends InheritedNotifier<Store> {
+  const StoreScope({super.key, required Store store, required super.child})
+    : super(notifier: store);
+
+  static Store of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
+
+  static Store read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<StoreScope>()!.notifier!;
+}

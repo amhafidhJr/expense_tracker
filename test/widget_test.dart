@@ -1,0 +1,176 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_expenses/main.dart';
+import 'package:my_expenses/store.dart';
+
+import 'sample.dart';
+import 'sms_parser_test.dart' as sms;
+
+// flutter test --dart-define=APP_PIN=2468
+const _right = String.fromEnvironment('APP_PIN');
+
+Future<void> _loadFonts() async {
+  final manifest =
+      jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final f in (family['fonts'] as List).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(f['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+Future<void> _pin(WidgetTester t, String pin) async {
+  for (final d in pin.split('')) {
+    await t.tap(find.text(d));
+    await t.pump(const Duration(milliseconds: 50));
+  }
+  await t.pumpAndSettle();
+}
+
+Future<void> _shot(WidgetTester t, String name) async {
+  await t.pumpAndSettle();
+  await expectLater(
+    find.byType(MyExpensesApp),
+    matchesGoldenFile('screens/$name.png'),
+  );
+}
+
+Future<Store> _start(WidgetTester t, {bool empty = false}) async {
+  t.view.physicalSize = const Size(780, 1688);
+  t.view.devicePixelRatio = 2;
+  addTearDown(t.view.reset);
+  final store = empty
+      ? Store(clock: () => DateTime(2026, 12, 23, 15))
+      : await sampleStore();
+  await t.pumpWidget(MyExpensesApp(store: store));
+  await t.pumpAndSettle();
+  return store;
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('wrong PIN stays locked, right PIN opens', (t) async {
+    await _start(t);
+    await _shot(t, '01-pin');
+    await _pin(t, '1111');
+    expect(find.text('Recent'), findsNothing);
+    await _pin(t, _right);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('638,500'), findsOneWidget);
+    await _shot(t, '02-home');
+  });
+
+  testWidgets('five wrong PINs must wait', (t) async {
+    await _start(t);
+    for (var i = 0; i < 5; i++) {
+      await _pin(t, '9999');
+    }
+    expect(find.textContaining('Try again in'), findsOneWidget);
+    await t.pump(const Duration(seconds: 31));
+    for (var i = 0; i < 31; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    await _pin(t, _right);
+    expect(find.text('Recent'), findsOneWidget);
+  });
+
+  testWidgets('every tab opens', (t) async {
+    await _start(t);
+    await _pin(t, _right);
+    await t.tap(find.text('Records'));
+    await _shot(t, '06-records');
+    await t.tap(find.text('Categories'));
+    await _shot(t, '07-categories');
+    await t.tap(find.text('Reports'));
+    await _shot(t, '08-charts');
+    await t.tap(find.text('Table'));
+    await _shot(t, '09-table');
+    await t.tap(find.text('Home'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Backup'));
+    await _shot(t, '10-backup');
+  });
+
+  testWidgets('pasted SMS is saved once', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    await _shot(t, '11-empty');
+    await t.tap(find.text('Paste SMS'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), sms.lipaAccepted);
+    await t.pumpAndSettle();
+    expect(find.text('83,000'), findsOneWidget);
+
+    // Bila aina haihifadhi
+    await t.tap(find.text('Save expense'));
+    await t.pumpAndSettle();
+    expect(store.entries, isEmpty);
+
+    await t.ensureVisible(find.text('Food'));
+    await t.tap(find.text('Food'));
+    await _shot(t, '03-paste-sms');
+    await t.tap(find.text('Save expense'));
+    await t.pumpAndSettle();
+    expect(store.entries.single.total, 8300000);
+
+    // SMS ya pili ya malipo hayo hayo
+    await t.tap(find.text('Paste SMS'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), sms.lipaConfirmed);
+    await t.pumpAndSettle();
+    expect(find.text('Already saved'), findsOneWidget);
+    await _shot(t, '04-already-saved');
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+    expect(store.entries.length, 1);
+  });
+
+  testWidgets('cash and income by hand', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    await t.tap(find.text('Cash'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '30000');
+    await t.enterText(find.byType(TextField).at(1), 'Juma');
+    await t.tap(find.text('Family'));
+    await _shot(t, '05-cash');
+    expect(find.text('30,000'), findsOneWidget);
+    await t.tap(find.text('Save expense'));
+    await t.pumpAndSettle();
+    expect(store.entries.single.amount, 3000000);
+
+    await t.tap(find.text('Income'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '1200000');
+    await t.tap(find.text('Salary'));
+    await t.tap(find.text('Save income'));
+    await t.pumpAndSettle();
+    expect(store.report(DateTime(2026, 12)).balance, 117000000);
+  });
+
+  testWidgets('small phone with large text does not overflow', (t) async {
+    await _start(t);
+    t.view.physicalSize = const Size(640, 1136);
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpAndSettle();
+    for (final d in _right.split('')) {
+      await t.ensureVisible(find.text(d));
+      await t.tap(find.text(d));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.pumpAndSettle();
+    for (final tab in ['Records', 'Categories', 'Reports']) {
+      await t.tap(find.text(tab));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Table'));
+    await _shot(t, '12-small-phone');
+  });
+}

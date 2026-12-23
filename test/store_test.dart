@@ -1,0 +1,122 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_expenses/format.dart';
+import 'package:my_expenses/models.dart';
+import 'package:my_expenses/pdf_report.dart';
+import 'package:my_expenses/store.dart';
+
+import 'sample.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+  setUp(() async => dir = await Directory.systemTemp.createTemp('expenses'));
+  tearDown(() => dir.delete(recursive: true));
+
+  test('money format', () {
+    expect(money(12844873), '128,448.73');
+    expect(money(120000000), '1,200,000');
+    expect(money(-5), '−0.05');
+    expect(parseMoney('1,200.5'), 120050);
+    expect(parseMoney('abc'), isNull);
+    expect(parseMoney('1.234'), isNull);
+  });
+
+  test('report totals agree', () async {
+    final store = await sampleStore();
+    final r = store.report(DateTime(2026, 12));
+    expect(r.received, 145000000);
+    expect(r.spent, 81150000);
+    expect(r.balance, 63850000);
+    expect(r.weeks, [43500000, 18200000, 17250000, 2200000]);
+    expect(r.byCategory.fold(0, (s, c) => s + c.$2), r.spent);
+    expect(r.byCategory.first.$1.name, 'Rent');
+  });
+
+  test('fee counts as spending', () async {
+    final store = Store();
+    await store.save(
+      Entry(
+        id: '1',
+        income: false,
+        amount: 6400000,
+        fee: 50000,
+        name: 'Shop',
+        categoryId: 'food',
+        date: DateTime(2026, 12, 1),
+      ),
+    );
+    expect(store.report(DateTime(2026, 12)).spent, 6450000);
+  });
+
+  test('records survive a restart', () async {
+    final a = Store(dir: dir);
+    for (final e in sampleEntries) {
+      a.save(e);
+    }
+    await a.addCategory('Clothes');
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.entries.length, sampleEntries.length);
+    expect(b.categoryExists('clothes'), isTrue);
+  });
+
+  test('a damaged file falls back to the previous one', () async {
+    final a = Store(dir: dir);
+    await a.save(sampleEntries[0]);
+    await a.save(sampleEntries[1]);
+    await File('${dir.path}/data.json').writeAsString('{"app":');
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.entries.length, 1);
+  });
+
+  test('backup and restore', () async {
+    final a = Store(dir: dir);
+    for (final e in sampleEntries) {
+      a.save(e);
+    }
+    final file = await a.createBackup();
+    final text = await file!.readAsString();
+    await a.delete(sampleEntries.first.id);
+    await a.restore(text);
+    expect(a.entries.length, sampleEntries.length);
+    expect(() => Store.readJson('{"app":"x"}'), throwsFormatException);
+    expect(() => Store.readJson('[]'), throwsFormatException);
+    expect(a.restore('junk'), throwsFormatException);
+    expect(a.entries.length, sampleEntries.length);
+  });
+
+  test('deleting a category keeps its records', () async {
+    final store = await sampleStore();
+    await store.deleteCategory('food');
+    final r = store.report(DateTime(2026, 12));
+    expect(r.spent, 81150000);
+    expect(r.byCategory.any((c) => c.$1.id == otherExpense), isTrue);
+  });
+
+  test('printed report is made, also with many records', () async {
+    final store = await sampleStore();
+    for (var i = 0; i < 150; i++) {
+      await store.save(
+        Entry(
+          id: 'x$i',
+          income: false,
+          amount: 100000,
+          name: 'Item $i',
+          categoryId: 'food',
+          date: DateTime(2026, 12, 20),
+        ),
+      );
+    }
+    final bytes = await buildReportPdf(store, store.report(DateTime(2026, 12)));
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    final out = File('test/screens/report.pdf');
+    await out.parent.create(recursive: true);
+    final small = await sampleStore();
+    await out.writeAsBytes(
+      await buildReportPdf(small, small.report(DateTime(2026, 12))),
+    );
+  });
+}
