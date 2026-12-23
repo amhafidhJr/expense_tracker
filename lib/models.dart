@@ -230,3 +230,71 @@ class Loan {
     ],
   );
 }
+
+/// Kitu cha kulipa. Si matumizi mpaka kilipwe.
+class ToPay {
+  const ToPay({
+    required this.id,
+    required this.name,
+    required this.categoryId,
+    this.amount = 0,
+    this.due,
+    this.note = '',
+    this.monthlyDay,
+  });
+
+  final String id;
+  final String name;
+  final String categoryId;
+
+  /// 0 = kiasi hakijulikani bado.
+  final int amount;
+  final DateTime? due;
+  final String note;
+
+  /// Siku ya mwezi kama kinajirudia, au null.
+  final int? monthlyDay;
+
+  bool get monthly => monthlyDay != null;
+
+  bool isLate(DateTime now) =>
+      due != null && due!.isBefore(DateTime(now.year, now.month, now.day));
+
+  ToPay copyWith({String? categoryId, DateTime? due}) => ToPay(
+    id: id,
+    name: name,
+    categoryId: categoryId ?? this.categoryId,
+    amount: amount,
+    due: due ?? this.due,
+    note: note,
+    monthlyDay: monthlyDay,
+  );
+
+  // Tarehe 31 kwenye mwezi mfupi inakuwa siku ya mwisho
+  ToPay nextMonth(DateTime paidOn) {
+    final from = due ?? paidOn;
+    final last = DateTime(from.year, from.month + 2, 0).day;
+    final day = monthlyDay! > last ? last : monthlyDay!;
+    return copyWith(due: DateTime(from.year, from.month + 1, day));
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'category': categoryId,
+    'amount': amount,
+    if (due != null) 'due': due!.toIso8601String(),
+    'note': note,
+    if (monthlyDay != null) 'monthlyDay': monthlyDay,
+  };
+
+  factory ToPay.fromJson(Map<String, dynamic> j) => ToPay(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    categoryId: j['category'] as String,
+    amount: j['amount'] as int? ?? 0,
+    due: j['due'] == null ? null : DateTime.parse(j['due'] as String),
+    note: j['note'] as String? ?? '',
+    monthlyDay: j['monthlyDay'] as int?,
+  );
+}
