@@ -291,8 +291,9 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
                   label: 'Payment SMS',
                   child: TextField(
                     controller: _text,
-                    minLines: 4,
-                    maxLines: 6,
+                    // Ikishasomeka punguza, ili note ionekane
+                    minLines: sms == null ? 4 : 2,
+                    maxLines: sms == null ? 6 : 2,
                     onChanged: _read,
                     style: const TextStyle(fontSize: 14, height: 1.4),
                   ),
@@ -469,8 +470,10 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       if (_text.text.trim().isEmpty) {
         return const SizedBox(width: double.infinity);
       }
-      return Column(
+      return SizedBox(
         key: const ValueKey('none'),
+        width: double.infinity,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
@@ -495,6 +498,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
             ),
           ),
         ],
+      ),
       );
     }
     final fee = sms.income ? 0 : (sms.fee ?? 0);
