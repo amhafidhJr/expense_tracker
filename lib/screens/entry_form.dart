@@ -23,7 +23,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late final _name = TextEditingController(text: _old?.name ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _category = _old?.categoryId;
-  late String? _source = _old == null ? null : (_old?.source ?? '');
+  late String? _source = _old == null ? null : (_old.source ?? '');
   late DateTime _date = _old?.date ?? StoreScope.read(context).now;
   bool _tried = false;
   bool _saving = false;
