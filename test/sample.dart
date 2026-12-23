@@ -36,3 +36,63 @@ Future<Store> sampleStore() async {
   }
   return store;
 }
+
+final sampleLoans = [
+  Loan(
+    id: 'l-asha',
+    given: true,
+    person: 'Asha',
+    amount: 5000000,
+    date: DateTime(2026, 12, 18, 10),
+  ),
+  Loan(
+    id: 'l-juma',
+    given: true,
+    person: 'Juma',
+    amount: 10000000,
+    date: DateTime(2026, 12, 5, 10),
+    due: DateTime(2026, 12, 31),
+    method: 'Mobile money',
+    note: 'For school fees',
+    payments: [
+      LoanPayment(
+        id: 'p2',
+        amount: 1500000,
+        date: DateTime(2026, 12, 20),
+      ),
+      LoanPayment(
+        id: 'p1',
+        amount: 2500000,
+        date: DateTime(2026, 12, 12),
+        method: 'Mobile money',
+      ),
+    ],
+  ),
+  Loan(
+    id: 'l-bakari',
+    given: false,
+    person: 'Bakari',
+    amount: 20000000,
+    date: DateTime(2026, 12, 1, 10),
+    due: DateTime(2027, 1, 15),
+    method: 'Bank',
+    payments: [
+      LoanPayment(
+        id: 'p3',
+        amount: 5000000,
+        date: DateTime(2026, 12, 15),
+        method: 'Bank',
+      ),
+    ],
+  ),
+  Loan(
+    id: 'l-neema',
+    given: true,
+    person: 'Neema',
+    amount: 3000000,
+    date: DateTime(2026, 11, 20),
+    payments: [
+      LoanPayment(id: 'p4', amount: 3000000, date: DateTime(2026, 12, 2)),
+    ],
+  ),
+];

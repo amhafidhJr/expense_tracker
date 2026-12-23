@@ -61,7 +61,7 @@ jobs:
         run: |
           # Seva za kupakua zikikataa, subiri ujaribu tena
           for try in 1 2 3; do
-            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} --build-name 1.1.${{ github.run_number }} --dart-define=APP_VERSION=1.1.${{ github.run_number }} && exit 0
+            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} --build-name 1.2.${{ github.run_number }} --dart-define=APP_VERSION=1.2.${{ github.run_number }} && exit 0
             sleep $((try * 60))
           done
           exit 1
@@ -74,7 +74,7 @@ jobs:
           DRAFT=""
           if [ "$SIGNED" != "true" ]; then DRAFT="--draft"; fi
           cp build/app/outputs/flutter-apk/app-release.apk my-expenses.apk
-          gh release create "v1.1.${{ github.run_number }}" my-expenses.apk $DRAFT \
+          gh release create "v1.2.${{ github.run_number }}" my-expenses.apk $DRAFT \
             --target "$GITHUB_SHA" \
-            --title "My Expenses 1.1.${{ github.run_number }}" \
+            --title "My Expenses 1.2.${{ github.run_number }}" \
             --notes "Download my-expenses.apk and open it on your phone. The first PIN is 1212. Change it with the settings icon on Home."
