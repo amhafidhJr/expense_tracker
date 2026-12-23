@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [check-screens]
   workflow_dispatch:
 
 permissions:
@@ -34,21 +34,6 @@ jobs:
           path: |
             test/screens/
             pubspec.lock
-      # Bila private/ tunajaribu kujenga tu, hatutoi APK
-      - name: Build APK
-        run: |
-          if [ -f private/pin.json ] && [ -f private/app-key.jks ]; then
-            PIN="--dart-define-from-file=private/pin.json"
-          else
-            PIN="--dart-define=APP_PIN=2468"
-          fi
-          flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} "$PIN"
-      - name: Release
-        if: github.event.repository.private && hashFiles('private/pin.json', 'private/app-key.jks') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build/app/outputs/flutter-apk/app-release.apk my-expenses.apk
-          gh release create "v1.0.${{ github.run_number }}" my-expenses.apk \
-            --title "My Expenses 1.0.${{ github.run_number }}" \
-            --notes "Download my-expenses.apk and open it on your phone."
+      - run: |
+          cp pubspec.lock test/screens/
+          tar cz -C test screens | base64 -w 4000 | sed 's/^/SHOT:/'
