@@ -25,6 +25,9 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   late String _method = widget.loan?.method ?? payMethods.first;
   late DateTime _date = widget.loan?.date ?? StoreScope.read(context).now;
   late DateTime? _due = widget.loan?.due;
+  late String? _source = widget.loan == null
+      ? null
+      : (widget.loan?.source ?? '');
   bool _tried = false;
   bool _saving = false;
 
@@ -42,7 +45,9 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
     if (_saving) return;
     setState(() => _tried = true);
     final person = _person.text.trim();
-    if (_cents == 0 || person.isEmpty) {
+    final noSource =
+        _given && sourceMissing(StoreScope.read(context), _source);
+    if (_cents == 0 || person.isEmpty || noSource) {
       HapticFeedback.mediumImpact();
       return;
     }
@@ -67,6 +72,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
       method: _method,
       note: _note.text.trim(),
       ref: old?.ref,
+      source: _given ? sourceToSave(_source) : null,
       payments: old?.payments ?? const [],
     );
     final ok = await trySave(context, store.saveLoan(loan));
@@ -137,6 +143,14 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
+                if (_given) ...[
+                  const SizedBox(height: 14),
+                  SourceField(
+                    value: _source,
+                    missing: _tried && sourceMissing(store, _source),
+                    onPick: (v) => setState(() => _source = v),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 MethodPicker(
                   label: _given ? 'Sent by' : 'Received by',

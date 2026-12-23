@@ -877,6 +877,159 @@ class MethodPicker extends StatelessWidget {
   );
 }
 
+/// Pesa imetoka wapi. null = bado hujachagua, '' = sijui.
+class SourceField extends StatelessWidget {
+  const SourceField({
+    super.key,
+    required this.value,
+    required this.onPick,
+    this.missing = false,
+  });
+
+  final String? value;
+  final ValueChanged<String> onPick;
+  final bool missing;
+
+  @override
+  Widget build(BuildContext context) {
+    final sources = StoreScope.of(context).sources;
+    final v = value;
+    final text = sources.isEmpty && (v ?? '').isEmpty
+        ? 'No income recorded yet'
+        : (v == null ? 'Choose' : (v.isEmpty ? "I don't know" : v));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          missing ? 'Choose where the money came from' : 'Paid from',
+          style: TextStyle(
+            fontSize: missing ? 15 : 13,
+            fontWeight: missing ? FontWeight.w700 : FontWeight.w500,
+            color: missing ? black : grey,
+          ),
+        ),
+        const SizedBox(height: 6),
+        LayoutBuilder(
+          builder: (context, box) => PopupMenuButton<String>(
+            tooltip: 'Paid from',
+            enabled: sources.isNotEmpty,
+            position: PopupMenuPosition.under,
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            constraints: BoxConstraints.tightFor(width: box.maxWidth),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: black, width: 1.2),
+            ),
+            onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
+            onSelected: onPick,
+            itemBuilder: (_) => [
+              for (final (name, last) in sources)
+                _item(
+                  name,
+                  name,
+                  'Received ${money(last.total)} on ${shortDay(last.date)}',
+                  Icons.south_west,
+                ),
+              _item('', "I don't know", 'Choose later', Icons.question_mark),
+            ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: black, width: missing ? 2 : 1.2),
+              ),
+              child: Row(
+                children: [
+                  if (v != null && v.isNotEmpty) ...[
+                    const CircleAvatar(
+                      radius: 13,
+                      backgroundColor: black,
+                      child: Icon(Icons.south_west, size: 14, color: yellow),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: v == null || v.isEmpty ? grey : black,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more, size: 20),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<String> _item(
+    String id,
+    String title,
+    String text,
+    IconData icon,
+  ) {
+    final on = value?.toLowerCase() == id.toLowerCase();
+    return PopupMenuItem(
+      value: id,
+      height: 54,
+      child: Row(
+        children: [
+          RoundIcon(icon, dark: on),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 15,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    color: black,
+                  ),
+                ),
+                Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (on) const Icon(Icons.check, size: 18),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lazima uchague kama kuna mapato yaliyorekodiwa.
+bool sourceMissing(Store store, String? value) =>
+    value == null && store.sources.isNotEmpty;
+
+String? sourceToSave(String? value) =>
+    value == null || value.isEmpty ? null : value;
+
 class NoteBox extends StatelessWidget {
   const NoteBox(this.text, {super.key});
   final String text;

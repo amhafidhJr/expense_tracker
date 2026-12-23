@@ -8,6 +8,9 @@ import '../pdf_report.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'sources.dart';
+
+enum _View { charts, table, sources }
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -18,7 +21,7 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   DateTime? _picked;
-  bool _table = false;
+  _View _view = _View.charts;
   bool _printing = false;
 
   Future<void> _pickMonth(Store store, DateTime current) async {
@@ -99,23 +102,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SizedBox(
             width: double.infinity,
-            child: SegmentedButton<bool>(
+            child: SegmentedButton<_View>(
               showSelectedIcon: false,
               style: segmentStyle,
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.bar_chart, size: 16),
-                  label: Text('Charts'),
-                ),
-                ButtonSegment(
-                  value: true,
-                  icon: Icon(Icons.table_rows_outlined, size: 16),
-                  label: Text('Table'),
-                ),
+              segments: [
+                for (final (view, text) in const [
+                  (_View.charts, 'Charts'),
+                  (_View.table, 'Table'),
+                  (_View.sources, 'Money from'),
+                ])
+                  ButtonSegment(
+                    value: view,
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
+                  ),
               ],
-              selected: {_table},
-              onSelectionChanged: (s) => setState(() => _table = s.first),
+              selected: {_view},
+              onSelectionChanged: (s) => setState(() => _view = s.first),
             ),
           ),
         ),
@@ -123,12 +125,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
           child: AnimatedSwitcher(
             duration: motion(context, 260),
             child: ListView(
-              key: ValueKey('$month $_table'),
+              key: ValueKey('$month $_view'),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                if (report.entries.isEmpty)
+                if (_view == _View.sources)
+                  ..._sources(store, month)
+                else if (report.entries.isEmpty)
                   const EmptyNote('No records this month')
-                else if (_table)
+                else if (_view == _View.table)
                   ..._tables(report)
                 else
                   ..._charts(report),
@@ -138,6 +142,48 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       ],
     );
+  }
+
+  List<Widget> _sources(Store store, DateTime month) {
+    final list = store.sourceReports(month);
+    final none = store.sourceReport(null, month);
+    if (list.isEmpty && none.count == 0) {
+      return const [EmptyNote('No records this month')];
+    }
+    return [
+      const SizedBox(height: 12),
+      for (final (i, s) in list.indexed)
+        FadeIn(
+          key: ValueKey(s.name),
+          index: i,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SourceCard(s, month: month),
+          ),
+        ),
+      if (none.count > 0)
+        AppCard(
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            leading: const RoundIcon(Icons.question_mark),
+            title: const Text('Not chosen'),
+            subtitle: Text(
+              none.count == 1 ? '1 expense' : '${none.count} expenses',
+              style: const TextStyle(fontSize: 12, color: grey),
+            ),
+            trailing: Text(
+              money(none.used),
+              style: const TextStyle(
+                fontFamily: appFont,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: black,
+              ),
+            ),
+            onTap: () => openPage(context, SourceScreen(null, month: month)),
+          ),
+        ),
+    ];
   }
 
   List<Widget> _charts(MonthReport r) {
