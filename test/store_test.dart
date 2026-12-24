@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_expenses/format.dart';
 import 'package:my_expenses/models.dart';
 import 'package:my_expenses/pdf_report.dart';
+import 'package:my_expenses/period.dart';
 import 'package:my_expenses/store.dart';
 
 import 'sample.dart';
@@ -25,10 +26,15 @@ void main() {
 
   test('report totals agree', () async {
     final store = await sampleStore();
-    final r = store.report(DateTime(2026, 12));
+    final r = store.report(Period.month(DateTime(2026, 12)));
     expect(r.received, 145000000);
     expect(r.spent, 81150000);
-    expect(r.weeks, [43500000, 18200000, 17250000, 2200000]);
+    expect(r.steps, [
+      ('1–7', 43500000),
+      ('8–14', 18200000),
+      ('15–21', 17250000),
+      ('22–31', 2200000),
+    ]);
     expect(r.byCategory.fold(0, (s, c) => s + c.$2), r.spent);
     expect(r.byCategory.first.$1.name, 'Rent');
   });
@@ -46,7 +52,7 @@ void main() {
         date: DateTime(2026, 12, 1),
       ),
     );
-    expect(store.report(DateTime(2026, 12)).spent, 6450000);
+    expect(store.report(Period.month(DateTime(2026, 12))).spent, 6450000);
   });
 
   test('records survive a restart', () async {
@@ -99,11 +105,11 @@ void main() {
 
   test('loans never change what I received or spent', () async {
     final store = await sampleStore();
-    final before = store.report(DateTime(2026, 12));
+    final before = store.report(Period.month(DateTime(2026, 12)));
     for (final l in sampleLoans) {
       await store.saveLoan(l);
     }
-    final after = store.report(DateTime(2026, 12));
+    final after = store.report(Period.month(DateTime(2026, 12)));
     expect(after.received, before.received);
     expect(after.spent, before.spent);
     expect(store.loansLeft(given: true), 11000000);
@@ -140,7 +146,7 @@ void main() {
       await store.saveToPay(t);
     }
     expect(store.toPay.map((t) => t.id), ['t1', 't2', 't3', 't4']);
-    final month = DateTime(2026, 12);
+    final month = Period.month(DateTime(2026, 12));
     final before = store.report(month).spent;
     Entry paid(ToPay t) => Entry(
       id: 'paid-${t.id}',
@@ -188,7 +194,7 @@ void main() {
 
   test('money from: received, used, rename and loans', () async {
     final store = await sampleStore();
-    final month = DateTime(2026, 12);
+    final month = Period.month(DateTime(2026, 12));
     expect(store.sources.map((s) => s.$1), ['Extra work', 'TRA']);
     var tra = store.sourceReports(month).first;
     expect(tra.name, 'TRA');
@@ -235,17 +241,17 @@ void main() {
     for (final e in olderEntries) {
       await store.save(e);
     }
-    final dec = DateTime(2026, 12);
-    expect(store.payees(month: dec).first.name, 'House rent');
-    expect(store.payee('fuel', month: dec).total, 12000000);
+    final dec = Period.month(DateTime(2026, 12));
+    expect(store.payees(period: dec).first.name, 'House rent');
+    expect(store.payee('fuel', period: dec).total, 12000000);
     expect(store.payee('Fuel').total, 21000000);
-    expect(store.payees(month: dec, categoryId: 'bills').map((p) => p.name), [
+    expect(store.payees(period: dec, categoryId: 'bills').map((p) => p.name), [
       'Electricity',
       'Water bill',
       'Airtime and data',
     ]);
     final months = store.compare(dec);
-    expect(months.map((m) => m.month.month), [12, 11, 10]);
+    expect(months.map((m) => m.period.from.month), [12, 11, 10]);
     expect(months[1].received, 120000000);
     expect(months[2].spent, 39000000);
 
@@ -260,6 +266,83 @@ void main() {
     await File(
       'test/screens/report-months.pdf',
     ).writeAsBytes(await buildReportPdf(store, store.report(dec)));
+  });
+
+  test('a report of chosen dates', () async {
+    final store = await sampleStore();
+    for (final e in olderEntries) {
+      await store.save(e);
+    }
+    // Siku ya mwisho nzima inahesabiwa, zilizo nje hazihesabiwi
+    for (final (id, d) in [
+      ('in', DateTime(2026, 12, 20, 23, 59)),
+      ('late', DateTime(2026, 12, 21)),
+      ('early', DateTime(2026, 12, 9, 23, 59)),
+    ]) {
+      await store.save(
+        Entry(
+          id: id,
+          income: false,
+          amount: 100,
+          name: id,
+          categoryId: 'food',
+          date: d,
+        ),
+      );
+    }
+    final p = Period(DateTime(2026, 12, 20, 15), DateTime(2026, 12, 10));
+    final r = store.report(p);
+    final ids = r.entries.map((e) => e.id);
+    expect(ids, contains('in'));
+    expect(ids, isNot(contains('late')));
+    expect(ids, isNot(contains('early')));
+    expect(p.days, 11);
+    expect(r.steps, hasLength(11));
+    expect(r.steps.fold(0, (sum, s) => sum + s.$2), r.spent);
+    expect(p.label(store.now), '10–20 Dec');
+    expect(p.fullLabel, '10–20 Dec 2026');
+    expect(store.payees(period: p).fold(0, (sum, x) => sum + x.total), r.spent);
+    expect(store.compare(p), hasLength(1));
+
+    final year = Period(DateTime(2026, 11, 28), store.now);
+    expect(year.label(store.now), '28 Nov – 23 Dec');
+    final whole = store.report(year);
+    expect(whole.steps.fold(0, (sum, s) => sum + s.$2), whole.spent);
+    expect(whole.steps.first.$1, '28–4');
+    // Miezi iliyokatwa inajumlisha sawa na ripoti nzima
+    final parts = store.compare(year);
+    expect(parts.map((m) => m.period.label(store.now)), [
+      '1–23 Dec',
+      '28–30 Nov',
+    ]);
+    expect(parts.fold(0, (sum, m) => sum + m.spent), whole.spent);
+    expect(Period(DateTime(2026, 12), DateTime(2026, 12, 31)).isMonth, isTrue);
+    expect(
+      Period(DateTime(2025, 12, 30), DateTime(2026, 1, 2)).label(store.now),
+      '30 Dec 2025 – 2 Jan 2026',
+    );
+    expect(shortMoney(1250000), '13k');
+    expect(shortMoney(150000), '1.5k');
+    expect(shortMoney(120000000), '1.2M');
+    await Directory('test/screens').create(recursive: true);
+    await File(
+      'test/screens/report-dates.pdf',
+    ).writeAsBytes(await buildReportPdf(store, r));
+  });
+
+  test('paid item takes the SMS name, its title goes to the note', () {
+    const item = ToPay(
+      id: 'a',
+      name: 'Internet bundle',
+      categoryId: 'bills',
+      note: 'For home',
+    );
+    expect(item.paidAs(), ('Internet bundle', 'For home'));
+    expect(item.paidAs(who: 'John Mushi', account: '0712', typed: 'Dec'), (
+      'John Mushi',
+      'Internet bundle, Dec, For home, 0712',
+    ));
+    expect(item.paidAs(who: 'INTERNET BUNDLE').$2, 'For home');
   });
 
   test('data saved by the first version still opens', () async {
@@ -435,7 +518,7 @@ void main() {
   test('deleting a category keeps its records', () async {
     final store = await sampleStore();
     await store.deleteCategory('food');
-    final r = store.report(DateTime(2026, 12));
+    final r = store.report(Period.month(DateTime(2026, 12)));
     expect(r.spent, 81150000);
     expect(r.byCategory.any((c) => c.$1.id == otherExpense), isTrue);
   });
@@ -454,13 +537,19 @@ void main() {
         ),
       );
     }
-    final bytes = await buildReportPdf(store, store.report(DateTime(2026, 12)));
+    final bytes = await buildReportPdf(
+      store,
+      store.report(Period.month(DateTime(2026, 12))),
+    );
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     final out = File('test/screens/report.pdf');
     await out.parent.create(recursive: true);
     final small = await sampleStore();
     await out.writeAsBytes(
-      await buildReportPdf(small, small.report(DateTime(2026, 12))),
+      await buildReportPdf(
+        small,
+        small.report(Period.month(DateTime(2026, 12))),
+      ),
     );
   });
 }

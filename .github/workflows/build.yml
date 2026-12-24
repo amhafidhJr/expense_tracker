@@ -61,7 +61,7 @@ jobs:
         run: |
           # Seva za kupakua zikikataa, subiri ujaribu tena
           for try in 1 2 3; do
-            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} --build-name 1.6.${{ github.run_number }} --dart-define=APP_VERSION=1.6.${{ github.run_number }} && exit 0
+            flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }} --build-name 1.7.${{ github.run_number }} --dart-define=APP_VERSION=1.7.${{ github.run_number }} && exit 0
             sleep $((try * 60))
           done
           exit 1
@@ -74,7 +74,7 @@ jobs:
           DRAFT=""
           if [ "$SIGNED" != "true" ]; then DRAFT="--draft"; fi
           cp build/app/outputs/flutter-apk/app-release.apk my-finance.apk
-          gh release create "v1.6.${{ github.run_number }}" my-finance.apk $DRAFT \
+          gh release create "v1.7.${{ github.run_number }}" my-finance.apk $DRAFT \
             --target "$GITHUB_SHA" \
-            --title "My Finance 1.6.${{ github.run_number }}" \
+            --title "My Finance 1.7.${{ github.run_number }}" \
             --notes "Download my-finance.apk and open it on your phone. The first PIN is 1212. Change it with the settings icon on Home."

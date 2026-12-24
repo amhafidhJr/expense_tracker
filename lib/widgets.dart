@@ -799,10 +799,10 @@ class DateField extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              value == null ? 'No date' : fullDay(value!),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value == null ? 'No date' : fullDay(value!)),
             ),
           ),
           if (value != null && onClear != null)

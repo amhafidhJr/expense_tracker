@@ -3,6 +3,7 @@ import 'package:printing/printing.dart';
 
 import '../format.dart';
 import '../pdf_report.dart';
+import '../period.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -10,8 +11,8 @@ import 'entry_details.dart';
 
 /// Orodha ya watu na bili zilizolipwa, kubwa kwanza.
 class PayeeList extends StatefulWidget {
-  const PayeeList({super.key, required this.month});
-  final DateTime month;
+  const PayeeList({super.key, required this.period});
+  final Period period;
 
   @override
   State<PayeeList> createState() => _PayeeListState();
@@ -24,8 +25,8 @@ class _PayeeListState extends State<PayeeList> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final month = _allTime ? null : widget.month;
-    final all = store.payees(month: month);
+    final period = _allTime ? null : widget.period;
+    final all = store.payees(period: period);
     final used = {
       for (final p in all)
         for (final e in p.entries) e.categoryId,
@@ -34,11 +35,11 @@ class _PayeeListState extends State<PayeeList> {
         .categories(income: false)
         .where((c) => used.contains(c.id))
         .toList();
-    // Aina iliyochaguliwa inaweza isiwepo mwezi mwingine
+    // Aina iliyochaguliwa inaweza isiwepo muda mwingine
     final picked = used.contains(_category) ? _category : null;
     final list = picked == null
         ? all
-        : store.payees(month: month, categoryId: picked);
+        : store.payees(period: period, categoryId: picked);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -47,7 +48,7 @@ class _PayeeListState extends State<PayeeList> {
           spacing: 6,
           children: [
             ChoiceChip(
-              label: Text(shortMonth(widget.month)),
+              label: Text(widget.period.label(store.now)),
               selected: !_allTime,
               onSelected: (_) => setState(() => _allTime = false),
             ),
@@ -83,7 +84,15 @@ class _PayeeListState extends State<PayeeList> {
           ),
         const SizedBox(height: 8),
         if (list.isEmpty)
-          const Center(child: EmptyNote('Nobody paid this month'))
+          Center(
+            child: EmptyNote(
+              period == null
+                  ? 'Nobody paid yet'
+                  : period.isMonth
+                  ? 'Nobody paid this month'
+                  : 'Nobody paid on these dates',
+            ),
+          )
         else
           AppCard(
             child: Column(
@@ -92,7 +101,7 @@ class _PayeeListState extends State<PayeeList> {
                   FadeIn(
                     key: ValueKey(p.name.toLowerCase()),
                     index: i,
-                    child: _row(p, store, month, picked, i == list.length - 1),
+                    child: _row(p, store, period, picked, i == list.length - 1),
                   ),
               ],
             ),
@@ -104,7 +113,7 @@ class _PayeeListState extends State<PayeeList> {
   Widget _row(
     PayeeReport p,
     Store store,
-    DateTime? month,
+    Period? period,
     String? categoryId,
     bool last,
   ) {
@@ -115,7 +124,7 @@ class _PayeeListState extends State<PayeeList> {
     return InkWell(
       onTap: () => openPage(
         context,
-        PayeeScreen(p.name, month: month, categoryId: categoryId),
+        PayeeScreen(p.name, period: period, categoryId: categoryId),
       ),
       child: Container(
         constraints: const BoxConstraints(minHeight: 54),
@@ -173,14 +182,14 @@ class PayeeScreen extends StatefulWidget {
   const PayeeScreen(
     this.name, {
     super.key,
-    required this.month,
+    required this.period,
     this.categoryId,
   });
 
   final String name;
 
   /// null = muda wote.
-  final DateTime? month;
+  final Period? period;
   final String? categoryId;
 
   @override
@@ -208,11 +217,11 @@ class _PayeeScreenState extends State<PayeeScreen> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final month = widget.month;
-    final period = month == null ? 'All time' : monthName(month);
+    final dates = widget.period;
+    final period = dates?.fullLabel ?? 'All time';
     final p = store.payee(
       widget.name,
-      month: month,
+      period: dates,
       categoryId: widget.categoryId,
     );
     const soft = TextStyle(fontSize: 13, color: Color(0xFFF5EBCB));

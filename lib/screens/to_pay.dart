@@ -38,7 +38,17 @@ class ToPayScreen extends StatelessWidget {
                   ('No date', open),
                 ])
                   if (list.isNotEmpty) ...[
-                    SectionTitle(title),
+                    SectionTitle(
+                      title,
+                      trailing: Text(
+                        toPayTotal(list) == 0 ? '' : money(toPayTotal(list)),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: figures,
+                        ),
+                      ),
+                    ),
                     ToPayCard(list),
                   ],
               ],
@@ -78,7 +88,7 @@ class ToPayScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Still to pay', style: soft)),
+              const Expanded(child: Text('Total to pay', style: soft)),
               Text(
                 all.length == 1 ? '1 item' : '${all.length} items',
                 style: soft,
@@ -100,7 +110,7 @@ class ToPayScreen extends StatelessWidget {
                   ),
                 ),
                 CountUp(
-                  all.fold(0, (sum, t) => sum + t.amount),
+                  toPayTotal(all),
                   style: const TextStyle(
                     fontSize: 29,
                     height: 1.3,
@@ -111,15 +121,28 @@ class ToPayScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (_noAmount(all) case final text?) Text(text, style: soft),
         ],
       ),
     );
   }
 }
 
+int toPayTotal(List<ToPay> items) => items.fold(0, (sum, t) => sum + t.amount);
+
+// Bila hii mtumiaji angedhani total ni kamili
+String? _noAmount(List<ToPay> items) {
+  final count = items.where((t) => t.amount == 0).length;
+  if (count == 0) return null;
+  return count == 1 ? '1 item has no amount' : '$count items have no amount';
+}
+
 class ToPayCard extends StatelessWidget {
-  const ToPayCard(this.items, {super.key});
+  const ToPayCard(this.items, {super.key, this.totalOf});
   final List<ToPay> items;
+
+  /// List nzima, kama total ionyeshwe chini ya kadi.
+  final List<ToPay>? totalOf;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -131,6 +154,34 @@ class ToPayCard extends StatelessWidget {
             index: i,
             child: _ToPayRow(t, last: i == items.length - 1),
           ),
+        if (totalOf case final all?) _total(all),
+      ],
+    ),
+  );
+
+  Widget _total(List<ToPay> all) => Container(
+    color: lightYellow,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Total to pay',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              if (_noAmount(all) case final text?)
+                Text(text, style: const TextStyle(fontSize: 12, color: grey)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        CountUp(
+          toPayTotal(all),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
       ],
     ),
   );
@@ -165,19 +216,20 @@ class _ToPayRowState extends State<_ToPayRow> {
     // Safu hii inaweza kuondoka baada ya kuhifadhi
     final page = Navigator.of(context).context;
     final sms = paid.sms;
+    final (name, note) = item.paidAs(
+      who: sms?.name ?? '',
+      account: sms?.account ?? '',
+    );
     final entry = Entry(
       id: store.newId(),
       income: false,
       amount: paid.amount,
       fee: sms?.fee ?? 0,
-      name: item.name,
+      name: name,
       categoryId: item.categoryId,
       method: paid.method,
       date: sms?.date ?? store.now,
-      note: [
-        item.note,
-        if (sms != null) ...[sms.name, sms.account],
-      ].where((s) => s.isNotEmpty).join(', '),
+      note: note,
       ref: sms?.ref,
       source: paid.source,
       photos: paid.photos,
@@ -189,7 +241,7 @@ class _ToPayRowState extends State<_ToPayRow> {
     await showSuccess(
       page,
       'Expense saved',
-      '${item.name}, TSh ${money(entry.total)}'
+      '$name, TSh ${money(entry.total)}'
           '${next == null ? '' : '\nNext: ${fullDay(next)}'}',
     );
   }
@@ -528,6 +580,7 @@ class _PaidDialogState extends State<_PaidDialog> {
                     '${fullDay(sms.date!)}, ${clockTime(sms.date!)}',
                   if (fee > 0) 'Fee ${money(fee)}',
                   if (sms.ref != null) 'Ref ${sms.ref}',
+                  if (sms.name.isNotEmpty) 'Note: ${widget.item.name}',
                 ].join('\n'),
                 style: const TextStyle(fontSize: 13, height: 1.45),
               ),

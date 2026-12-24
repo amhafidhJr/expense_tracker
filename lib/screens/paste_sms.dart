@@ -145,16 +145,21 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       return;
     }
     final item = found.first;
+    final (name, note) = item.paidAs(
+      who: sms.name,
+      account: sms.account,
+      typed: _note.text.trim(),
+    );
     final entry = Entry(
       id: store.newId(),
       income: false,
       amount: sms.amount,
       fee: sms.fee ?? 0,
-      name: item.name,
+      name: name,
       categoryId: item.categoryId,
       method: 'SMS',
       date: sms.date ?? store.now,
-      note: _fullNote([item.note, sms.name, sms.account]),
+      note: note,
       ref: sms.ref,
       source: sourceToSave(_source),
       photos: _photos,
@@ -166,7 +171,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       await showSuccess(
         context,
         'Expense saved',
-        '${item.name}, TSh ${money(entry.total)}',
+        '$name, TSh ${money(entry.total)}',
       );
     }
     _saving = false;

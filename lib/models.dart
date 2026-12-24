@@ -308,6 +308,22 @@ class ToPay {
     monthlyDay: monthlyDay,
   );
 
+  /// Jina na note ya matumizi. SMS ikiwa na jina ndilo linatumika,
+  /// na title ya list inabaki kwenye note.
+  (String, String) paidAs({
+    String who = '',
+    String account = '',
+    String typed = '',
+  }) => (
+    who.isEmpty ? name : who,
+    [
+      if (who.isNotEmpty && who.toLowerCase() != name.toLowerCase()) name,
+      typed,
+      note,
+      account,
+    ].where((s) => s.isNotEmpty).join(', '),
+  );
+
   // Tarehe 31 kwenye mwezi mfupi inakuwa siku ya mwisho
   ToPay nextMonth(DateTime paidOn) {
     final from = due ?? paidOn;

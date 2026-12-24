@@ -5,10 +5,12 @@ import 'package:printing/printing.dart';
 
 import '../format.dart';
 import '../pdf_report.dart';
+import '../period.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'payees.dart';
+import 'report_dates.dart';
 import 'sources.dart';
 
 enum _View { charts, table, sources, payees }
@@ -21,38 +23,27 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  DateTime? _picked;
+  Period? _picked;
   _View _view = _View.charts;
   bool _printing = false;
 
-  Future<void> _pickMonth(Store store, DateTime current) async {
-    final month = await showModalBottomSheet<DateTime>(
+  Future<void> _pickDates(Period current) async {
+    final period = await showModalBottomSheet<Period>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final m in store.months)
-              ListTile(
-                title: Text(monthName(m)),
-                trailing: m == current ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, m),
-              ),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ReportDates(current),
     );
-    if (month != null && mounted) setState(() => _picked = month);
+    if (period != null && mounted) setState(() => _picked = period);
   }
 
-  Future<void> _print(Store store, MonthReport report) async {
+  Future<void> _print(Store store, PeriodReport report) async {
     if (_printing) return;
     setState(() => _printing = true);
     try {
-      final month = report.month;
       await Printing.layoutPdf(
-        name: 'Expense report ${month.year}-${two(month.month)}',
+        name: 'Expense report ${report.period.fullLabel}',
         onLayout: (_) => buildReportPdf(store, report),
       );
     } catch (_) {
@@ -65,8 +56,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final month = _picked ?? monthOf(store.now);
-    final report = store.report(month);
+    final period = _picked ?? Period.month(store.now);
+    final report = store.report(period);
+    final months = store.compare(period);
     return Column(
       children: [
         YellowTop(
@@ -74,7 +66,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             'Reports',
             actions: [
               TextButton.icon(
-                onPressed: () => _pickMonth(store, month),
+                onPressed: () => _pickDates(period),
                 style: TextButton.styleFrom(
                   foregroundColor: black,
                   minimumSize: const Size(48, 48),
@@ -82,7 +74,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 iconAlignment: IconAlignment.end,
                 icon: const Icon(Icons.expand_more, size: 18),
                 label: Text(
-                  shortMonth(month),
+                  period.label(store.now),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -127,19 +119,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
           child: AnimatedSwitcher(
             duration: motion(context, 260),
             child: ListView(
-              key: ValueKey('$month $_view'),
+              key: ValueKey('${period.from} ${period.to} $_view'),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
                 if (_view == _View.sources)
-                  ..._sources(store, month)
+                  ..._sources(store, period)
                 else if (_view == _View.payees)
-                  PayeeList(month: month)
+                  PayeeList(period: period)
                 else if (report.entries.isEmpty)
-                  const EmptyNote('No records this month')
+                  EmptyNote(period.none)
                 else if (_view == _View.table)
-                  ..._tables(report, store.compare(month))
+                  ..._tables(store, report, months)
                 else
-                  ..._charts(report, store.compare(month)),
+                  ..._charts(report, months),
               ],
             ),
           ),
@@ -148,11 +140,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  List<Widget> _sources(Store store, DateTime month) {
-    final list = store.sourceReports(month);
-    final none = store.sourceReport(null, month);
+  List<Widget> _sources(Store store, Period period) {
+    final list = store.sourceReports(period);
+    final none = store.sourceReport(null, period);
     if (list.isEmpty && none.count == 0) {
-      return const [EmptyNote('No records this month')];
+      return [EmptyNote(period.none)];
     }
     return [
       const SizedBox(height: 12),
@@ -162,7 +154,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           index: i,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: SourceCard(s, month: month),
+            child: SourceCard(s, period: period),
           ),
         ),
       if (none.count > 0)
@@ -184,13 +176,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 color: black,
               ),
             ),
-            onTap: () => openPage(context, SourceScreen(null, month: month)),
+            onTap: () => openPage(context, SourceScreen(null, period: period)),
           ),
         ),
     ];
   }
 
-  List<Widget> _charts(MonthReport r, List<MonthReport> months) {
+  List<Widget> _charts(PeriodReport r, List<PeriodReport> months) {
     final top = math.max(1, math.max(r.received, r.spent));
     final biggest = r.byCategory.isEmpty ? 1 : r.byCategory.first.$2;
     return [
@@ -224,8 +216,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               dark: i == 0,
             ),
         ]),
-        const SectionTitle('Spent by week'),
-        _card([_Weeks(r)]),
+        if (r.steps.length > 1) ...[
+          SectionTitle(r.byDay ? 'Spent by day' : 'Spent by week'),
+          _card([_Steps(r.steps)]),
+        ],
       ],
     ];
   }
@@ -235,7 +229,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     child: Column(children: children),
   );
 
-  List<Widget> _tables(MonthReport r, List<MonthReport> months) => [
+  List<Widget> _tables(
+    Store store,
+    PeriodReport r,
+    List<PeriodReport> months,
+  ) => [
     if (months.length > 1) ...[
       const SectionTitle('Month by month'),
       _ReportTable(
@@ -244,7 +242,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         head: const ['Month', 'Received', 'Spent'],
         rows: [
           for (final m in months)
-            [shortMonth(m.month), money(m.received), money(m.spent)],
+            [m.period.label(store.now), money(m.received), money(m.spent)],
         ],
         foot: [
           'Total',
@@ -266,27 +264,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
         foot: ['Total', '${r.spentCount}', money(r.spent), '100%'],
       ),
     ],
-    if (r.received > 0) ...[
-      const SectionTitle('Received'),
-      _ReportTable(
-        widths: const [42, 24, 34],
-        right: const {2},
-        head: const ['From', 'Date', 'Amount'],
-        rows: [
-          for (final e in r.entries.where((e) => e.income))
-            [
-              e.name.isEmpty
-                  ? StoreScope.read(
-                      context,
-                    ).category(e.categoryId, income: true).name
-                  : e.name,
-              shortDay(e.date),
-              money(e.total),
-            ],
-        ],
-        foot: ['Total', '', money(r.received)],
-      ),
-    ],
+    const SectionTitle('All records'),
+    _ReportTable(
+      widths: const [19, 33, 25, 23],
+      right: const {2, 3},
+      wrap: 1,
+      head: const ['Date', 'Details', 'Received', 'Spent'],
+      rows: [
+        for (final e in r.entries)
+          [
+            e.date.year == store.now.year ? shortDay(e.date) : fullDay(e.date),
+            e.name.isEmpty
+                ? store.category(e.categoryId, income: e.income).name
+                : e.name,
+            e.income ? money(e.total) : '',
+            e.income ? '' : money(e.total),
+          ],
+      ],
+      foot: ['Total', '', money(r.received), money(r.spent)],
+    ),
   ];
 }
 
@@ -353,7 +349,7 @@ class _BarRow extends StatelessWidget {
 /// Kilichoingia na kilichotumika, mwezi kwa mwezi.
 class _Months extends StatelessWidget {
   const _Months(this.months);
-  final List<MonthReport> months;
+  final List<PeriodReport> months;
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +374,7 @@ class _Months extends StatelessWidget {
                 SizedBox(
                   width: 44,
                   child: Text(
-                    shortMonth(m.month).substring(0, 3),
+                    shortMonth(m.period.from).substring(0, 3),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -438,18 +434,18 @@ class _Months extends StatelessWidget {
   );
 }
 
-class _Weeks extends StatelessWidget {
-  const _Weeks(this.report);
-  final MonthReport report;
+/// Kilichotumika kwa siku au kwa wiki.
+class _Steps extends StatelessWidget {
+  const _Steps(this.steps);
+  final List<(String, int)> steps;
 
   @override
   Widget build(BuildContext context) {
-    final weeks = report.weeks;
-    final top = math.max(1, weeks.reduce(math.max));
-    final labels = ['1–7', '8–14', '15–21', '22–${lastDay(report.month)}'];
+    final top = steps.fold(1, (m, s) => math.max(m, s.$2));
+    final many = steps.length > 4;
     Widget cell(Widget child) => Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        padding: EdgeInsets.symmetric(horizontal: many ? 1 : 3),
         child: child,
       ),
     );
@@ -458,7 +454,7 @@ class _Weeks extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            for (final v in weeks)
+            for (final (_, v) in steps)
               cell(
                 Column(
                   mainAxisSize: MainAxisSize.min,
@@ -466,9 +462,9 @@ class _Weeks extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        money(v),
-                        style: const TextStyle(
-                          fontSize: 12,
+                        many ? (v == 0 ? '' : shortMoney(v)) : money(v),
+                        style: TextStyle(
+                          fontSize: many ? 10 : 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -479,7 +475,7 @@ class _Weeks extends StatelessWidget {
                       duration: motion(context, 750),
                       curve: Curves.easeOutCubic,
                       builder: (_, t, _) => Container(
-                        width: 44,
+                        width: many ? 20 : 44,
                         height: 84 * t,
                         decoration: BoxDecoration(
                           color: v == top ? black : yellow,
@@ -498,12 +494,14 @@ class _Weeks extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            for (final label in labels)
+            for (final (label, _) in steps)
               cell(
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: grey),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontSize: 12, color: grey),
+                  ),
                 ),
               ),
           ],
@@ -520,6 +518,7 @@ class _ReportTable extends StatelessWidget {
     required this.head,
     required this.rows,
     required this.foot,
+    this.wrap,
   });
 
   final List<double> widths;
@@ -528,6 +527,9 @@ class _ReportTable extends StatelessWidget {
   final List<List<String>> rows;
   final List<String> foot;
 
+  /// Safu ya maneno marefu, inaruhusiwa mistari miwili.
+  final int? wrap;
+
   // Namba zisikatike mistari miwili kwenye simu ndogo
   Widget _cell(
     String text, {
@@ -535,7 +537,14 @@ class _ReportTable extends StatelessWidget {
     required bool shrink,
     required TextStyle style,
   }) {
-    if (!shrink) return Text(text, style: style);
+    if (!shrink) {
+      return Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
     return Align(
       alignment: right ? Alignment.centerRight : Alignment.centerLeft,
       child: FittedBox(
@@ -568,7 +577,9 @@ class _ReportTable extends StatelessWidget {
             child: _cell(
               text,
               right: right.contains(i),
-              shrink: isHead || i > 0 || !text.contains(' '),
+              shrink:
+                  isHead ||
+                  (i != wrap && (wrap != null || i > 0 || !text.contains(' '))),
               style: TextStyle(
                 fontSize: isHead ? 12 : 14,
                 fontWeight: isHead || isFoot
