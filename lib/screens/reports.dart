@@ -242,11 +242,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         head: const ['Month', 'Received', 'Spent'],
         rows: [
           for (final m in months)
-            [
-              m.period.label(store.now),
-              money(m.received),
-              money(m.spent),
-            ],
+            [m.period.label(store.now), money(m.received), money(m.spent)],
         ],
         foot: [
           'Total',

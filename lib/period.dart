@@ -22,9 +22,11 @@ class Period {
 
   // UTC, ili saa za majira zisipunguze siku
   int get days =>
-      DateTime.utc(to.year, to.month, to.day)
-          .difference(DateTime.utc(from.year, from.month, from.day))
-          .inDays +
+      DateTime.utc(
+        to.year,
+        to.month,
+        to.day,
+      ).difference(DateTime.utc(from.year, from.month, from.day)).inDays +
       1;
 
   /// Sehemu ya kila mwezi, mpya kwanza.

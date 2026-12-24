@@ -122,7 +122,8 @@ class SourceScreen extends StatelessWidget {
                   _entries(context, s.incomes),
                 ],
                 const SectionTitle('Used for'),
-                if (items.isEmpty) EmptyNote(
+                if (items.isEmpty)
+                  EmptyNote(
                     period.isMonth
                         ? 'Not used this month'
                         : 'Not used on these dates',

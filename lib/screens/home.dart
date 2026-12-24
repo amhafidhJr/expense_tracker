@@ -126,10 +126,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 )
               else
-                ToPayCard(
-                  store.toPay.take(2).toList(),
-                  totalOf: store.toPay,
-                ),
+                ToPayCard(store.toPay.take(2).toList(), totalOf: store.toPay),
               const SizedBox(height: 4),
               SectionTitle(
                 'Recent',

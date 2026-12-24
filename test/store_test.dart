@@ -301,10 +301,7 @@ void main() {
     expect(r.steps.fold(0, (sum, s) => sum + s.$2), r.spent);
     expect(p.label(store.now), '10–20 Dec');
     expect(p.fullLabel, '10–20 Dec 2026');
-    expect(
-      store.payees(period: p).fold(0, (sum, x) => sum + x.total),
-      r.spent,
-    );
+    expect(store.payees(period: p).fold(0, (sum, x) => sum + x.total), r.spent);
     expect(store.compare(p), hasLength(1));
 
     final year = Period(DateTime(2026, 11, 28), store.now);
@@ -540,13 +537,19 @@ void main() {
         ),
       );
     }
-    final bytes = await buildReportPdf(store, store.report(Period.month(DateTime(2026, 12))));
+    final bytes = await buildReportPdf(
+      store,
+      store.report(Period.month(DateTime(2026, 12))),
+    );
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     final out = File('test/screens/report.pdf');
     await out.parent.create(recursive: true);
     final small = await sampleStore();
     await out.writeAsBytes(
-      await buildReportPdf(small, small.report(Period.month(DateTime(2026, 12)))),
+      await buildReportPdf(
+        small,
+        small.report(Period.month(DateTime(2026, 12))),
+      ),
     );
   });
 }

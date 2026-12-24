@@ -41,7 +41,7 @@ class ToPayScreen extends StatelessWidget {
                     SectionTitle(
                       title,
                       trailing: Text(
-                        money(toPayTotal(list)),
+                        toPayTotal(list) == 0 ? '' : money(toPayTotal(list)),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
