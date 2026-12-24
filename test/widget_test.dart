@@ -302,6 +302,7 @@ void main() {
     await t.enterText(find.byType(TextField), sms.lipaAccepted);
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Food'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Food'));
     await camera();
     await _shot(t, '50-sms-receipt');

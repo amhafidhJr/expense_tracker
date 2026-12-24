@@ -50,6 +50,32 @@ class _Photo extends StatelessWidget {
   );
 }
 
+// Mpaka unachorwa juu ya picha, kona zibaki safi
+class _Frame extends StatelessWidget {
+  const _Frame({
+    required this.radius,
+    required this.onTap,
+    required this.child,
+  });
+  final double radius;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: line),
+    ),
+    child: Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(radius),
+      child: InkWell(onTap: onTap, child: child),
+    ),
+  );
+}
+
 /// Picha ndogo ikibonyezwa inafunguka nzima.
 class _Thumb extends StatelessWidget {
   const _Thumb(this.photos, this.at, {this.onRemove});
@@ -64,17 +90,10 @@ class _Thumb extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        Material(
-          color: Colors.white,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: line),
-          ),
-          child: InkWell(
-            onTap: () => openPhotos(context, photos, at: at),
-            child: _Photo(photos[at], width: 88),
-          ),
+        _Frame(
+          radius: 12,
+          onTap: () => openPhotos(context, photos, at: at),
+          child: _Photo(photos[at], width: 88),
         ),
         if (onRemove != null)
           Positioned(
@@ -253,20 +272,13 @@ class PhotoStrip extends StatelessWidget {
                 for (var i = 0; i < photos.length; i++) _Thumb(photos, i),
               ],
             )
-          : Material(
-              color: Colors.white,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: line),
-              ),
-              child: InkWell(
-                onTap: () => openPhotos(context, photos),
-                child: SizedBox(
-                  height: 170,
-                  width: double.infinity,
-                  child: _Photo(photos.single, width: 360),
-                ),
+          : _Frame(
+              radius: 14,
+              onTap: () => openPhotos(context, photos),
+              child: SizedBox(
+                height: 170,
+                width: double.infinity,
+                child: _Photo(photos.single, width: 360),
               ),
             ),
     ),
