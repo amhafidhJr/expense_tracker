@@ -119,6 +119,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 if (notes.isEmpty)
                   EmptyNote(
                     _words.text.isEmpty ? 'No notes yet' : 'Nothing found',
+                    icon: Icons.description_outlined,
                   )
                 else
                   _columns(notes, store.now),
@@ -294,7 +295,10 @@ class _NoteCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: done ? yellow : null,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: dark ? yellow : black, width: 1.3),
+                    border: Border.all(
+                      color: dark ? yellow : black,
+                      width: 1.3,
+                    ),
                   ),
                   child: done
                       ? const Icon(Icons.check, size: 9, color: black)

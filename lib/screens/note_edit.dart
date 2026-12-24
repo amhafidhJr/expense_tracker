@@ -58,8 +58,7 @@ class _NoteEditScreenState extends State<NoteEditScreen>
   ]);
 
   bool get _empty =>
-      _title.text.trim().isEmpty &&
-      _text.document.toPlainText().trim().isEmpty;
+      _title.text.trim().isEmpty && _text.document.toPlainText().trim().isEmpty;
 
   Note _note() => Note(
     id: _id,
@@ -336,12 +335,7 @@ class _NoteEditScreenState extends State<NoteEditScreen>
                 italic,
                 () => _toggle(Attribute.italic, italic),
               ),
-              (
-                Icons.title,
-                'Heading',
-                head,
-                () => _toggle(Attribute.h2, head),
-              ),
+              (Icons.title, 'Heading', head, () => _toggle(Attribute.h2, head)),
               (
                 Icons.format_list_bulleted,
                 'List',
@@ -350,12 +344,7 @@ class _NoteEditScreenState extends State<NoteEditScreen>
               ),
             ])
               _tool(icon, label, on, act),
-            _tool(
-              Icons.undo,
-              'Undo',
-              false,
-              _text.hasUndo ? _text.undo : null,
-            ),
+            _tool(Icons.undo, 'Undo', false, _text.hasUndo ? _text.undo : null),
           ],
         ),
       ),
@@ -396,8 +385,7 @@ class _NoteEditScreenState extends State<NoteEditScreen>
 
 extension on String {
   // "Today" katikati ya sentensi, "22 Dec" inabaki
-  String toLowerCaseDay() =>
-      startsWith(RegExp('[TY]')) ? toLowerCase() : this;
+  String toLowerCaseDay() => startsWith(RegExp('[TY]')) ? toLowerCase() : this;
 }
 
 const _ink = TextStyle(
@@ -461,8 +449,9 @@ class _TickBox extends QuillCheckboxBuilder {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!isChecked),
-      child: Align(
+      child: Container(
         alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(top: 3),
         child: AnimatedContainer(
           duration: motion(context, 180),
           width: 21,
@@ -553,10 +542,7 @@ class _GroupDialogState extends State<_GroupDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => _done(groups),
-          child: const Text('Done'),
-        ),
+        FilledButton(onPressed: () => _done(groups), child: const Text('Done')),
       ],
     );
   }

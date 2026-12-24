@@ -118,7 +118,9 @@ class PhotoField extends StatelessWidget {
       if (path == null || !context.mounted) return;
       onChanged([...photos, store.addPhoto(path)]);
     } catch (_) {
-      if (context.mounted) await showAlert(context, 'Could not add the picture');
+      if (context.mounted) {
+        await showAlert(context, 'Could not add the picture');
+      }
     } finally {
       pickingPhoto = false;
     }
@@ -357,8 +359,8 @@ class _PhotoScreenState extends State<PhotoScreen> {
                           child: _Photo(
                             name,
                             // Kali zaidi, ili ukikuza isomeke
-                            width: 1600 /
-                                MediaQuery.devicePixelRatioOf(context),
+                            width:
+                                1600 / MediaQuery.devicePixelRatioOf(context),
                             fit: BoxFit.contain,
                           ),
                         ),

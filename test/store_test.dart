@@ -331,7 +331,9 @@ void main() {
     await b.restore(text);
     expect(b.notes, hasLength(5));
     expect(
-      Store.readJson('{"app":"my_expenses","categories":[],"entries":[]}').notes,
+      Store.readJson(
+        '{"app":"my_expenses","categories":[],"entries":[]}',
+      ).notes,
       isEmpty,
     );
   });
@@ -391,21 +393,24 @@ void main() {
     expect(await b.photo(drop).exists(), isFalse);
   });
 
-  test('only three backups with pictures stay, oldest can be restored', () async {
-    var day = 0;
-    final a = Store(dir: dir, clock: () => DateTime(2026, 12, ++day));
-    final name = a.addPhoto('test/receipt.jpg');
-    await a.save(sampleEntries[1].copyWith(photos: [name]));
-    for (var i = 0; i < 5; i++) {
-      await a.createBackup();
-    }
-    expect(a.backups, hasLength(3));
-    // Ya zamani zaidi inaondolewa wakati wa kurejesha, lakini data inafika
-    await a.save(sampleEntries[2]);
-    await a.restoreFile(a.backups.last.file);
-    expect(a.entries, hasLength(1));
-    expect(await a.photo(name).exists(), isTrue);
-  });
+  test(
+    'only three backups with pictures stay, oldest can be restored',
+    () async {
+      var day = 0;
+      final a = Store(dir: dir, clock: () => DateTime(2026, 12, ++day));
+      final name = a.addPhoto('test/receipt.jpg');
+      await a.save(sampleEntries[1].copyWith(photos: [name]));
+      for (var i = 0; i < 5; i++) {
+        await a.createBackup();
+      }
+      expect(a.backups, hasLength(3));
+      // Ya zamani zaidi inaondolewa wakati wa kurejesha, lakini data inafika
+      await a.save(sampleEntries[2]);
+      await a.restoreFile(a.backups.last.file);
+      expect(a.entries, hasLength(1));
+      expect(await a.photo(name).exists(), isTrue);
+    },
+  );
 
   test('old my-expenses backup file still works', () async {
     final file = File('${dir.path}/backups/my-expenses-2026-12-23-150000.json');

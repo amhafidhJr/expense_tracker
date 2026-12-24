@@ -90,7 +90,9 @@ Future<Store> _start(
 Future<void> _images(WidgetTester t) async {
   await t.pumpAndSettle();
   for (var i = 0; i < 10; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await t.pump();
   }
   await t.pumpAndSettle();
@@ -195,11 +197,13 @@ void main() {
     }
 
     await t.tap(find.byTooltip('Heading'));
-    type('Before the rain\n');
+    type('Before the rain');
+    type('\n');
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Checklist'));
     await t.pumpAndSettle();
-    type('Buy seeds\n');
+    type('Buy seeds');
+    type('\n');
     type('Hire a tractor');
     await t.pumpAndSettle();
     await t.tap(find.text('Add group'));
@@ -228,6 +232,7 @@ void main() {
     expect(n.group, 'Farm');
     expect(n.pinned, isTrue);
     expect(n.lines.map((l) => l.done), [null, false, false]);
+    expect(n.content[1]['attributes'], {'header': 2});
     expect(find.byType(NoteEditScreen), findsNothing);
   });
 
@@ -281,6 +286,10 @@ void main() {
       photos: _photoFolder(),
     );
     Future<void> camera() async {
+      if (find.text('Camera').evaluate().isEmpty) {
+        await t.drag(find.byType(ListView).last, const Offset(0, -500));
+        await t.pumpAndSettle();
+      }
       await t.ensureVisible(find.text('Camera'));
       await t.pumpAndSettle();
       await t.tap(find.text('Camera'));

@@ -251,7 +251,8 @@ class Store extends ChangeNotifier {
 
   /// Nakili picha ndani ya app; inarudisha jina lake.
   String addPhoto(String path) {
-    final name = '${newId()}.${path.toLowerCase().endsWith('.png') ? 'png' : 'jpg'}';
+    final name =
+        '${newId()}.${path.toLowerCase().endsWith('.png') ? 'png' : 'jpg'}';
     _photoDir!.createSync(recursive: true);
     File(path).copySync(photo(name).path);
     return name;
@@ -682,8 +683,7 @@ class Store extends ChangeNotifier {
     }
     final found = <BackupFile>[];
     await for (final f in folder.list()) {
-      if (f is File &&
-          (f.path.endsWith('.json') || f.path.endsWith('.zip'))) {
+      if (f is File && (f.path.endsWith('.json') || f.path.endsWith('.zip'))) {
         found.add(BackupFile(f, await f.lastModified()));
       }
     }

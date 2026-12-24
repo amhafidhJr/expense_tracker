@@ -390,8 +390,13 @@ class EntryTile extends StatelessWidget {
 }
 
 class EmptyNote extends StatelessWidget {
-  const EmptyNote(this.text, {super.key});
+  const EmptyNote(
+    this.text, {
+    super.key,
+    this.icon = Icons.receipt_long_outlined,
+  });
   final String text;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => FadeIn(
@@ -399,7 +404,7 @@ class EmptyNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
         children: [
-          const RoundIcon(Icons.receipt_long_outlined),
+          RoundIcon(icon),
           const SizedBox(height: 12),
           Text(text, style: const TextStyle(fontSize: 14, color: grey)),
         ],
