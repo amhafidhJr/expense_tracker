@@ -28,7 +28,7 @@ jobs:
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test --update-goldens
+      - run: flutter test --timeout 60s --update-goldens
       - if: always()
         run: |
           mkdir -p test/screens

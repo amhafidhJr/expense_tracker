@@ -86,14 +86,13 @@ Future<Store> _start(
   return store;
 }
 
-// Picha hazisomeki zenyewe ndani ya test
+// Kusoma faili kunahitaji muda halisi, si wa test
 Future<void> _images(WidgetTester t) async {
   await t.pumpAndSettle();
-  await t.runAsync(() async {
-    for (final e in find.byType(Image).evaluate().toList()) {
-      await precacheImage((e.widget as Image).image, e);
-    }
-  });
+  for (var i = 0; i < 10; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pump();
+  }
   await t.pumpAndSettle();
 }
 
