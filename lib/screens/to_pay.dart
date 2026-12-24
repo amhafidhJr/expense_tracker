@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../sms_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -179,6 +180,7 @@ class _ToPayRowState extends State<_ToPayRow> {
       ].where((s) => s.isNotEmpty).join(', '),
       ref: sms?.ref,
       source: paid.source,
+      photos: paid.photos,
     );
     final ok = await trySave(context, store.payItem(item, entry));
     if (mounted) setState(() => _ticked = false);
@@ -310,11 +312,12 @@ class _ToPayRowState extends State<_ToPayRow> {
 
 /// Majibu ya "Did you pay?".
 class _Paid {
-  const _Paid(this.amount, this.method, this.source, this.sms);
+  const _Paid(this.amount, this.method, this.source, this.sms, this.photos);
   final int amount;
   final String method;
   final String? source;
   final ParsedSms? sms;
+  final List<String> photos;
 }
 
 class _PaidDialog extends StatefulWidget {
@@ -332,6 +335,7 @@ class _PaidDialogState extends State<_PaidDialog> {
   final _text = TextEditingController();
   String _method = payMethods.first;
   String? _source;
+  List<String> _photos = const [];
   ParsedSms? _found;
   String? _problem;
   bool _missing = false;
@@ -399,7 +403,10 @@ class _PaidDialogState extends State<_PaidDialog> {
       });
       return;
     }
-    Navigator.pop(context, _Paid(cents, _method, sourceToSave(_source), _sms));
+    Navigator.pop(
+      context,
+      _Paid(cents, _method, sourceToSave(_source), _sms, _photos),
+    );
   }
 
   @override
@@ -451,6 +458,11 @@ class _PaidDialogState extends State<_PaidDialog> {
               _source = v;
               _noSource = false;
             }),
+          ),
+          const SizedBox(height: 12),
+          PhotoField(
+            photos: _photos,
+            onChanged: (p) => setState(() => _photos = p),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -17,11 +18,18 @@ class BackupFile {
 
 /// Kila kitu kilichomo kwenye faili la backup.
 class SavedData {
-  const SavedData(this.categories, this.entries, this.loans, this.toPay);
+  const SavedData(
+    this.categories,
+    this.entries,
+    this.loans,
+    this.toPay,
+    this.notes,
+  );
   final List<Category> categories;
   final List<Entry> entries;
   final List<Loan> loans;
   final List<ToPay> toPay;
+  final List<Note> notes;
 }
 
 class MonthReport {
@@ -82,14 +90,18 @@ class PayeeReport {
 }
 
 class Store extends ChangeNotifier {
-  Store({this.dir, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  Store({this.dir, Directory? photoDir, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now,
+      _photoDir =
+          photoDir ?? (dir == null ? null : Directory('${dir.path}/photos'));
 
   final Directory? dir;
+  final Directory? _photoDir;
   final DateTime Function() _clock;
   List<Entry> _entries = [];
   List<Loan> _loans = [];
   List<ToPay> _toPay = [];
+  List<Note> _notes = [];
   List<Category> _categories = [...defaultCategories];
   List<BackupFile> _backups = [];
   Future<void> _writing = Future.value();
@@ -123,6 +135,7 @@ class Store extends ChangeNotifier {
     _entries = [];
     _loans = [];
     _toPay = [];
+    _notes = [];
     _categories = [...defaultCategories];
     await _changed();
     final folder = dir;
@@ -135,6 +148,10 @@ class Store extends ChangeNotifier {
     ]) {
       final file = File('${folder.path}/$name');
       if (await file.exists()) await file.delete();
+    }
+    final photos = _photoDir;
+    if (photos != null && await photos.exists()) {
+      await photos.delete(recursive: true);
     }
     if (backups) {
       for (final b in _backups) {
@@ -153,6 +170,7 @@ class Store extends ChangeNotifier {
 
   List<Entry> get entries => List.unmodifiable(_entries);
   List<ToPay> get toPay => List.unmodifiable(_toPay);
+  List<Note> get notes => List.unmodifiable(_notes);
   List<Loan> get loans => List.unmodifiable(_loans);
   List<BackupFile> get backups => List.unmodifiable(_backups);
   List<Category> categories({required bool income}) =>
@@ -219,6 +237,57 @@ class Store extends ChangeNotifier {
     final t = DateTime.now().microsecondsSinceEpoch;
     _lastId = t > _lastId ? t : _lastId + 1;
     return _lastId.toRadixString(36);
+  }
+
+  Set<String> get _usedPhotos => {
+    for (final e in _entries) ...e.photos,
+    for (final l in _loans) ...[
+      ...l.photos,
+      for (final p in l.payments) ...p.photos,
+    ],
+  };
+
+  File photo(String name) => File('${_photoDir?.path}/$name');
+
+  /// Nakili picha ndani ya app; inarudisha jina lake.
+  String addPhoto(String path) {
+    final name =
+        '${newId()}.${path.toLowerCase().endsWith('.png') ? 'png' : 'jpg'}';
+    _photoDir!.createSync(recursive: true);
+    File(path).copySync(photo(name).path);
+    return name;
+  }
+
+  // Picha za rekodi zilizofutwa au fomu zilizoachwa
+  Future<void> _sweepPhotos() async {
+    final folder = _photoDir!;
+    if (!await folder.exists()) return;
+    final used = _usedPhotos;
+    await for (final f in folder.list()) {
+      if (f is File && !used.contains(f.uri.pathSegments.last)) {
+        await f.delete();
+      }
+    }
+  }
+
+  List<String> get groupsOfNotes => {
+    ...noteGroups,
+    for (final n in _notes)
+      if (n.group.isNotEmpty) n.group,
+  }.toList();
+
+  Future<void> saveNote(Note note) {
+    _notes = [
+      for (final n in _notes)
+        if (n.id != note.id) n,
+      note,
+    ];
+    return _changed();
+  }
+
+  Future<void> deleteNote(String id) {
+    _notes = _notes.where((n) => n.id != id).toList();
+    return _changed();
   }
 
   Future<void> saveToPay(ToPay item) {
@@ -446,6 +515,7 @@ class Store extends ChangeNotifier {
     'entries': [for (final e in _entries) e.toJson()],
     'loans': [for (final l in _loans) l.toJson()],
     'toPay': [for (final t in _toPay) t.toJson()],
+    'notes': [for (final n in _notes) n.toJson()],
   });
 
   /// Inatupa FormatException kama faili si backup ya app hii.
@@ -476,7 +546,11 @@ class Store extends ChangeNotifier {
         for (final t in j['toPay'] as List? ?? const [])
           ToPay.fromJson(t as Map<String, dynamic>),
       ];
-      return SavedData(categories, entries, loans, toPay);
+      final notes = [
+        for (final n in j['notes'] as List? ?? const [])
+          Note.fromJson(n as Map<String, dynamic>),
+      ];
+      return SavedData(categories, entries, loans, toPay, notes);
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -484,18 +558,79 @@ class Store extends ChangeNotifier {
     }
   }
 
+  static const _dataName = 'data.json';
+
+  // Zip zote zinaanza na PK
+  static Future<bool> _isZip(File file) async {
+    final start = await file.openRead(0, 2).expand((b) => b).toList();
+    return start.length == 2 && start[0] == 0x50 && start[1] == 0x4B;
+  }
+
+  static Future<T> _openZip<T>(
+    File file,
+    Future<T> Function(Archive) work,
+  ) async {
+    final input = InputFileStream(file.path);
+    try {
+      return await work(ZipDecoder().decodeStream(input));
+    } finally {
+      await input.close();
+    }
+  }
+
+  /// Maandishi ya backup, iwe .json ya zamani au .zip yenye picha.
+  static Future<String> readBackup(File file) async {
+    if (!await _isZip(file)) return file.readAsString();
+    return _openZip(file, (zip) async {
+      final data = zip.find(_dataName)?.readBytes();
+      if (data == null) throw const FormatException('Not ours');
+      return utf8.decode(data);
+    });
+  }
+
+  Future<void> restoreFile(File file) async {
+    final text = await readBackup(file);
+    readJson(text);
+    // Picha kwanza: majina hayagongani, na faili hili linaweza kuondolewa
+    if (await _isZip(file)) await _openZip(file, _takePhotos);
+    await restore(text);
+  }
+
+  Future<void> _takePhotos(Archive zip) async {
+    await _photoDir!.create(recursive: true);
+    for (final f in zip.files) {
+      final name = RegExp(
+        r'^photos/([a-z0-9]+\.(?:jpg|png))$',
+      ).firstMatch(f.name)?.group(1);
+      if (name == null) continue;
+      final bytes = f.readBytes();
+      if (bytes != null) await photo(name).writeAsBytes(bytes, flush: true);
+      f.clear();
+    }
+  }
+
   Future<void> restore(String text) async {
     final data = readJson(text);
     // Hifadhi za sasa kwanza, ikitokea umekosea faili
-    if (_entries.isNotEmpty || _loans.isNotEmpty || _toPay.isNotEmpty)
+    if (_entries.isNotEmpty ||
+        _loans.isNotEmpty ||
+        _toPay.isNotEmpty ||
+        _notes.isNotEmpty) {
       await createBackup();
+    }
+    _use(data);
+    await _changed();
+  }
+
+  void _use(SavedData data) {
     _categories = data.categories;
     _entries = data.entries;
     _loans = data.loans;
     _toPay = data.toPay;
-    await _changed();
+    _notes = data.notes;
   }
 
+  /// .json kama hakuna picha, .zip kama zipo.
   Future<File?> createBackup() async {
     final folder = dir;
     if (folder == null) return null;
@@ -503,11 +638,36 @@ class Store extends ChangeNotifier {
     final stamp =
         '${d.year}-${two(d.month)}-${two(d.day)}-'
         '${two(d.hour)}${two(d.minute)}${two(d.second)}';
-    final file = File('${folder.path}/backups/my-expenses-$stamp.json');
+    final photos = [
+      for (final name in _usedPhotos)
+        if (await photo(name).exists()) photo(name),
+    ];
+    final type = photos.isEmpty ? 'json' : 'zip';
+    final file = File('${folder.path}/backups/my-finance-$stamp.$type');
     await file.parent.create(recursive: true);
-    await file.writeAsString(exportJson(), flush: true);
+    // Jina la muda, ili backup isiyokamilika isionekane
+    final temp = File('${file.path}.part');
+    if (photos.isEmpty) {
+      await temp.writeAsString(exportJson(), flush: true);
+    } else {
+      final zip = ZipFileEncoder()..create(temp.path);
+      zip.addArchiveFile(
+        ArchiveFile.bytes(_dataName, utf8.encode(exportJson())),
+      );
+      for (final p in photos) {
+        await zip.addFile(
+          p,
+          'photos/${p.uri.pathSegments.last}',
+          ZipFileEncoder.store,
+        );
+      }
+      await zip.close();
+    }
+    await temp.rename(file.path);
     await _readBackups();
-    for (final old in _backups.skip(10).toList()) {
+    // Zenye picha ni kubwa, baki na tatu tu
+    final big = _backups.where((b) => b.name.endsWith('.zip')).skip(3);
+    for (final old in {..._backups.skip(10), ...big}) {
       await old.file.delete();
     }
     await _readBackups();
@@ -523,7 +683,7 @@ class Store extends ChangeNotifier {
     }
     final found = <BackupFile>[];
     await for (final f in folder.list()) {
-      if (f is File && f.path.endsWith('.json')) {
+      if (f is File && (f.path.endsWith('.json') || f.path.endsWith('.zip'))) {
         found.add(BackupFile(f, await f.lastModified()));
       }
     }
@@ -550,11 +710,10 @@ class Store extends ChangeNotifier {
       if (!await file.exists()) continue;
       try {
         final data = readJson(await file.readAsString());
-        _categories = data.categories;
-        _entries = data.entries;
-        _loans = data.loans;
-        _toPay = data.toPay;
+        _use(data);
         _sort();
+        // Nakala ya awali haina rekodi ya mwisho, usifute picha zake
+        if (file.path == _file.path) await _sweepPhotos();
         return;
       } on Exception {
         // Weka nakala ya faili bovu, jaribu la awali
@@ -577,6 +736,11 @@ class Store extends ChangeNotifier {
       }
       final byDate = x.compareTo(y);
       return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
+    _notes.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      final byDate = b.changed.compareTo(a.changed);
+      return byDate != 0 ? byDate : b.id.compareTo(a.id);
     });
     _loans.sort((a, b) {
       final byDate = b.date.compareTo(a.date);

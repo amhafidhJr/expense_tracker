@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../store.dart';
 import '../widgets.dart';
 
@@ -24,6 +25,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _category = _old?.categoryId;
   late String? _source = _old == null ? null : (_old.source ?? '');
+  late List<String> _photos = _old?.photos ?? const [];
   late DateTime _date = _old?.date ?? StoreScope.read(context).now;
   bool _tried = false;
   bool _saving = false;
@@ -67,6 +69,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             date: _date,
             note: _note.text.trim(),
             source: sourceToSave(_source),
+            photos: _photos,
           )
         : old.copyWith(
             amount: _cents,
@@ -75,6 +78,7 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
             date: _date,
             note: _note.text.trim(),
             source: () => sourceToSave(_source),
+            photos: _photos,
           );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
@@ -179,6 +183,14 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
                     selected: _category,
                     missing: _tried && _category == null,
                     onPick: (id) => setState(() => _category = id),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FadeIn(
+                  index: 2,
+                  child: PhotoField(
+                    photos: _photos,
+                    onChanged: (p) => setState(() => _photos = p),
                   ),
                 ),
                 const SizedBox(height: 14),

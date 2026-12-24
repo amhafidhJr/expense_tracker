@@ -3,7 +3,7 @@
     <!-- App haitumii mtandao kabisa -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <application
-        android:label="My Expenses"
+        android:label="My Finance"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">

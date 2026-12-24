@@ -390,8 +390,13 @@ class EntryTile extends StatelessWidget {
 }
 
 class EmptyNote extends StatelessWidget {
-  const EmptyNote(this.text, {super.key});
+  const EmptyNote(
+    this.text, {
+    super.key,
+    this.icon = Icons.receipt_long_outlined,
+  });
   final String text;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => FadeIn(
@@ -399,7 +404,7 @@ class EmptyNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
         children: [
-          const RoundIcon(Icons.receipt_long_outlined),
+          RoundIcon(icon),
           const SizedBox(height: 12),
           Text(text, style: const TextStyle(fontSize: 14, color: grey)),
         ],
@@ -506,29 +511,46 @@ class ModalCard extends StatelessWidget {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 360),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _badge(context),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            if (text != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                text!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, height: 1.4, color: grey),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Vitufe vinabaki chini vikionekana, hata modal ikiwa ndefu
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _badge(context),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (text != null && text!.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      text!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: grey,
+                      ),
+                    ),
+                  ],
+                  if (extra != null) ...[const SizedBox(height: 8), extra!],
+                ],
               ),
-            ],
-            if (extra != null) ...[const SizedBox(height: 8), extra!],
-            const SizedBox(height: 20),
-            Row(
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+            child: Row(
               children: [
                 for (final (i, a) in actions.indexed) ...[
                   if (i > 0) const SizedBox(width: 10),
@@ -536,8 +558,8 @@ class ModalCard extends StatelessWidget {
                 ],
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

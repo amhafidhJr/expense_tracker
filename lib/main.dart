@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 
+import 'photos.dart';
 import 'screens/pin.dart';
 import 'screens/shell.dart';
 import 'store.dart';
@@ -10,18 +12,18 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  runApp(MyExpensesApp(store: await Store.open()));
+  runApp(MyFinanceApp(store: await Store.open()));
 }
 
-class MyExpensesApp extends StatefulWidget {
-  const MyExpensesApp({super.key, required this.store});
+class MyFinanceApp extends StatefulWidget {
+  const MyFinanceApp({super.key, required this.store});
   final Store store;
 
   @override
-  State<MyExpensesApp> createState() => _MyExpensesAppState();
+  State<MyFinanceApp> createState() => _MyFinanceAppState();
 }
 
-class _MyExpensesAppState extends State<MyExpensesApp>
+class _MyFinanceAppState extends State<MyFinanceApp>
     with WidgetsBindingObserver {
   bool _locked = true;
   bool _opened = false;
@@ -46,7 +48,9 @@ class _MyExpensesAppState extends State<MyExpensesApp>
     } else if (state == AppLifecycleState.resumed && _leftAt != null) {
       final away = DateTime.now().difference(_leftAt!);
       _leftAt = null;
-      final limit = Duration(minutes: widget.store.lockMinutes);
+      // Ukienda kupiga picha usiulizwe PIN papo hapo
+      final wait = widget.store.lockMinutes;
+      final limit = Duration(minutes: pickingPhoto && wait < 3 ? 3 : wait);
       if (!_locked && (away >= limit || away.isNegative)) {
         FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _locked = true);
@@ -75,9 +79,10 @@ class _MyExpensesAppState extends State<MyExpensesApp>
   Widget build(BuildContext context) => StoreScope(
     store: widget.store,
     child: MaterialApp(
-      title: 'My Expenses',
+      title: 'My Finance',
       debugShowCheckedModeBanner: false,
       theme: appTheme(),
+      localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
       home: const Shell(),
       builder: (context, child) => Stack(
         fit: StackFit.expand,

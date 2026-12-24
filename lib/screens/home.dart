@@ -10,6 +10,7 @@ import '../widgets.dart';
 import 'entry_details.dart';
 import 'entry_form.dart';
 import 'loan_form.dart';
+import 'notes.dart';
 import 'paste_sms.dart';
 import 'settings.dart';
 import 'to_pay.dart';
@@ -36,6 +37,11 @@ class HomeScreen extends StatelessWidget {
             child: TopBar(
               monthName(report.month),
               actions: [
+                IconButton(
+                  tooltip: 'Notes',
+                  onPressed: () => openPage(context, const NotesScreen()),
+                  icon: const Icon(Icons.description_outlined),
+                ),
                 IconButton(
                   tooltip: 'Settings',
                   onPressed: () => openPage(context, const SettingsScreen()),

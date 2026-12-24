@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../sms_parser.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -29,6 +30,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
   String? _toPayId;
   String? _source;
   DateTime? _due;
+  List<String> _photos = const [];
   bool _tried = false;
   bool _saving = false;
 
@@ -72,6 +74,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
     _source = null;
     _note.clear();
     _due = null;
+    _photos = const [];
     final sms = _sms;
     _category = sms == null
         ? null
@@ -154,6 +157,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
       note: _fullNote([item.note, sms.name, sms.account]),
       ref: sms.ref,
       source: sourceToSave(_source),
+      photos: _photos,
     );
     _saving = true;
     final ok = await trySave(context, store.payItem(item, entry));
@@ -204,6 +208,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           note: _fullNote([sms.account]),
           ref: sms.ref,
           source: sms.income ? null : sourceToSave(_source),
+          photos: _photos,
         ),
         fee: fee,
       );
@@ -230,6 +235,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           date: date,
           method: 'Mobile money',
           ref: sms.ref,
+          photos: _photos,
         ),
         fee: fee,
       );
@@ -274,6 +280,7 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           note: _fullNote([sms.account]),
           ref: sms.ref,
           source: sms.income ? null : sourceToSave(_source),
+          photos: _photos,
         );
     final ok = await trySave(context, store.save(entry));
     if (!mounted) return;
@@ -458,6 +465,11 @@ class _PasteSmsScreenState extends State<PasteSmsScreen> {
           ],
         ),
       },
+      const SizedBox(height: 14),
+      PhotoField(
+        photos: _photos,
+        onChanged: (p) => setState(() => _photos = p),
+      ),
     ];
   }
 
