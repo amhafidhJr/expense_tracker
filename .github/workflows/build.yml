@@ -32,4 +32,4 @@ jobs:
       - if: always()
         run: |
           mkdir -p test/screens
-          tar cz lib test | base64 -w 4000 | sed 's/^/SHOT:/'
+          tar cz lib test pubspec.lock | base64 -w 4000 | sed 's/^/SHOT:/'

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -34,8 +33,13 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _share(File file) => Share.shareXFiles([
-    XFile(file.path, mimeType: 'application/json'),
-  ], subject: 'My Expenses backup');
+    XFile(
+      file.path,
+      mimeType: file.path.endsWith('.zip')
+          ? 'application/zip'
+          : 'application/json',
+    ),
+  ], subject: 'My Finance backup');
 
   Future<void> _save() => _run(() async {
     final file = await StoreScope.read(context).createBackup();
@@ -51,19 +55,16 @@ class _BackupScreenState extends State<BackupScreen> {
   }, 'Could not save the backup.');
 
   Future<void> _pickFile() => _run(() async {
-    final result = await FilePicker.platform.pickFiles(withData: true);
-    final bytes = result?.files.single.bytes;
-    if (bytes == null) return;
-    await _restore(utf8.decode(bytes));
-  }, 'This file is not a My Expenses backup.');
+    final result = await FilePicker.platform.pickFiles();
+    final path = result?.files.single.path;
+    if (path != null) await _restore(File(path));
+  }, 'This file is not a My Finance backup.');
 
-  Future<void> _restoreSaved(File file) => _run(
-    () async => _restore(await file.readAsString()),
-    'This backup could not be opened.',
-  );
+  Future<void> _restoreSaved(File file) =>
+      _run(() => _restore(file), 'This backup could not be opened.');
 
-  Future<void> _restore(String text) async {
-    final data = Store.readJson(text);
+  Future<void> _restore(File file) async {
+    final data = Store.readJson(await Store.readBackup(file));
     final entries = data.entries;
     if (!mounted) return;
     final store = StoreScope.read(context);
@@ -71,18 +72,20 @@ class _BackupScreenState extends State<BackupScreen> {
       context,
       title: 'Restore backup?',
       text:
-          'It has ${entries.length} records and ${data.loans.length} loans. '
+          'It has ${entries.length} records, ${data.loans.length} loans '
+          'and ${data.notes.length} notes. '
           'They will replace everything in the app now.',
       action: 'Restore',
       icon: Icons.restore,
     );
     if (!yes) return;
-    await store.restore(text);
+    await store.restoreFile(file);
     if (mounted) {
       await showSuccess(
         context,
         'Backup restored',
-        'Records: ${entries.length}, loans: ${data.loans.length}',
+        'Records: ${entries.length}, loans: ${data.loans.length}, '
+            'notes: ${data.notes.length}',
       );
     }
   }
@@ -193,7 +196,7 @@ class _BackupScreenState extends State<BackupScreen> {
                               Icons.description_outlined,
                             ),
                             title: Text(
-                              b.name.replaceAll('.json', ''),
+                              b.name.replaceAll(RegExp(r'\.(json|zip)$'), ''),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

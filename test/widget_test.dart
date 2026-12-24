@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_expenses/main.dart';
+import 'package:my_expenses/photos.dart';
+import 'package:my_expenses/screens/note_edit.dart';
 import 'package:my_expenses/store.dart';
 
 import 'sample.dart';
@@ -49,7 +53,7 @@ Future<void> _choose(WidgetTester t, String source) async {
 Future<void> _shot(WidgetTester t, String name) async {
   await t.pumpAndSettle();
   await expectLater(
-    find.byType(MyExpensesApp),
+    find.byType(MyFinanceApp),
     matchesGoldenFile('screens/$name.png'),
   );
 }
@@ -59,13 +63,14 @@ Future<Store> _start(
   bool empty = false,
   bool loans = false,
   bool toPay = false,
+  Directory? photos,
 }) async {
   t.view.physicalSize = const Size(780, 1688);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   final store = empty
-      ? Store(clock: () => DateTime(2026, 12, 23, 15))
-      : await sampleStore();
+      ? Store(photoDir: photos, clock: () => DateTime(2026, 12, 23, 15))
+      : await sampleStore(photoDir: photos);
   if (toPay) {
     for (final p in sampleToPay) {
       await store.saveToPay(p);
@@ -76,13 +81,279 @@ Future<Store> _start(
       await store.saveLoan(l);
     }
   }
-  await t.pumpWidget(MyExpensesApp(store: store));
+  await t.pumpWidget(MyFinanceApp(store: store));
   await t.pumpAndSettle();
   return store;
 }
 
+// Picha hazisomeki zenyewe ndani ya test
+Future<void> _images(WidgetTester t) async {
+  await t.pumpAndSettle();
+  await t.runAsync(() async {
+    for (final e in find.byType(Image).evaluate().toList()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await t.pumpAndSettle();
+}
+
+Directory _photoFolder() {
+  final folder = Directory.systemTemp.createTempSync('photos');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  final old = pickPhoto;
+  pickPhoto = (_) async => 'test/receipt.jpg';
+  addTearDown(() => pickPhoto = old);
+  return folder;
+}
+
 void main() {
   setUpAll(_loadFonts);
+
+  testWidgets('write a note, tick, find and delete it', (t) async {
+    final store = await _start(t);
+    for (final n in sampleNotes) {
+      await store.saveNote(n);
+    }
+    await _pin(t, _right);
+    await t.tap(find.byTooltip('Notes'));
+    await _shot(t, '40-notes');
+    expect(find.text('Today, 1 of 4 done'), findsOneWidget);
+    await t.tap(find.text('Work'));
+    await t.pumpAndSettle();
+    expect(find.text('Shopping list'), findsNothing);
+    await t.tap(find.text('All'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Search'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'kariakoo');
+    await _shot(t, '41-search');
+    expect(find.text('Business idea'), findsOneWidget);
+    expect(find.text('Shopping list'), findsNothing);
+    await t.tap(find.byTooltip('Close search'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Plans for 2027'));
+    await _shot(t, '42-note');
+    // Kufungua tu hakuhifadhi
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Note saved'), findsNothing);
+    await t.tap(find.text('Plans for 2027'));
+    await t.pumpAndSettle();
+    final box = find.descendant(
+      of: find.byType(QuillEditor),
+      matching: find.byType(GestureDetector),
+    );
+    final tick = find.descendant(
+      of: find.byType(QuillEditor),
+      matching: find.byIcon(Icons.check),
+    );
+    expect(box, findsWidgets);
+    expect(tick, findsOneWidget);
+    await t.tap(tick);
+    await t.pumpAndSettle();
+    expect(tick, findsNothing);
+    await t.tap(find.byTooltip('Back'));
+    await _done(t, 'Note saved');
+    expect(find.text('Today, 0 of 3 done'), findsOneWidget);
+
+    await t.tap(find.text('Plans for 2027'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Delete note'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await _done(t, 'Note deleted');
+    expect(store.notes.length, sampleNotes.length - 1);
+    expect(find.text('Plans for 2027'), findsNothing);
+  });
+
+  testWidgets('new note with the tools and its own group', (t) async {
+    final store = await _start(t, empty: true);
+    await _pin(t, _right);
+    await t.tap(find.byTooltip('Add record'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('New note'));
+    await _shot(t, '43-new-note');
+    // Tupu haihifadhiwi
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(store.notes, isEmpty);
+
+    await t.tap(find.byTooltip('Notes'));
+    await _shot(t, '44-no-notes');
+    await t.tap(find.text('New note'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Farm');
+    final text = t.widget<QuillEditor>(find.byType(QuillEditor)).controller;
+    void type(String words) {
+      final at = text.selection.baseOffset;
+      text.replaceText(
+        at,
+        0,
+        words,
+        TextSelection.collapsed(offset: at + words.length),
+      );
+    }
+
+    await t.tap(find.byTooltip('Heading'));
+    type('Before the rain\n');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Checklist'));
+    await t.pumpAndSettle();
+    type('Buy seeds\n');
+    type('Hire a tractor');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add group'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Farm');
+    await _shot(t, '45-group');
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Pin'));
+    await _shot(t, '46-note-written');
+
+    // Kutoka kwenye app kunahifadhi kimya kimya
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(store.notes.single.title, 'Farm');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'The farm');
+    await t.tap(find.byTooltip('Back'));
+    await _done(t, 'Note saved');
+    final n = store.notes.single;
+    expect(n.title, 'The farm');
+    expect(n.group, 'Farm');
+    expect(n.pinned, isTrue);
+    expect(n.lines.map((l) => l.done), [null, false, false]);
+    expect(find.byType(NoteEditScreen), findsNothing);
+  });
+
+  testWidgets('receipt on a cash expense, open it, change it', (t) async {
+    final store = await _start(t, photos: _photoFolder());
+    await _pin(t, _right);
+    await t.tap(find.text('Cash'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '64500');
+    await t.enterText(find.byType(TextField).at(1), 'City Supermarket');
+    await _choose(t, 'TRA');
+    await t.tap(find.text('Food'));
+    await t.ensureVisible(find.text('Camera'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Camera'));
+    await _images(t);
+    await t.tap(find.text('Gallery'));
+    await _images(t);
+    expect(find.byTooltip('Remove picture'), findsNWidgets(2));
+    await t.tap(find.byTooltip('Remove picture').last);
+    await _images(t);
+    await _shot(t, '47-add-receipt');
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.entries.first.photos, hasLength(1));
+
+    await t.tap(find.text('City Supermarket').first);
+    await _images(t);
+    await _shot(t, '48-record-receipt');
+    await t.tap(find.byType(Image));
+    await _images(t);
+    await _shot(t, '49-receipt');
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byTooltip('Remove picture'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Remove picture'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.entries.first.photos, isEmpty);
+  });
+
+  testWidgets('receipts on SMS, to pay, loan and its payment', (t) async {
+    final store = await _start(
+      t,
+      empty: true,
+      toPay: true,
+      photos: _photoFolder(),
+    );
+    Future<void> camera() async {
+      await t.ensureVisible(find.text('Camera'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Camera'));
+      await _images(t);
+    }
+
+    await _pin(t, _right);
+    await t.tap(find.text('SMS'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), sms.lipaAccepted);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Food'));
+    await t.tap(find.text('Food'));
+    await camera();
+    await _shot(t, '50-sms-receipt');
+    await t.tap(find.text('Save expense'));
+    await _done(t, 'Expense saved');
+    expect(store.entries.single.photos, hasLength(1));
+
+    final semantics = t.ensureSemantics();
+    await t.tap(find.bySemanticsLabel('Paid Internet bundle'));
+    await t.pumpAndSettle();
+    await camera();
+    await _shot(t, '51-tick-receipt');
+    await t.tap(find.text('Yes, paid'));
+    await _done(t, 'Expense saved');
+    semantics.dispose();
+    expect(store.entries.every((e) => e.photos.length == 1), isTrue);
+
+    await t.tap(find.text('Loan'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), '100000');
+    await t.enterText(find.byType(TextField).at(1), 'Juma');
+    await camera();
+    await t.tap(find.text('Save loan'));
+    await _done(t, 'Loan saved');
+    await t.tap(find.text('Loans'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Juma'));
+    await _images(t);
+    await t.tap(find.text('Add payment'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '40000');
+    await camera();
+    await _shot(t, '52-payment-receipt');
+    await t.tap(find.text('Save payment'));
+    await _done(t, 'Payment saved');
+    await _images(t);
+    await _shot(t, '53-loan-receipt');
+    expect(store.loans.single.photos, hasLength(1));
+    expect(store.loans.single.payments.single.photos, hasLength(1));
+    await t.tap(find.byTooltip('Open receipt'));
+    await t.pumpAndSettle();
+    expect(find.byType(PhotoScreen), findsOneWidget);
+  });
+
+  testWidgets('a picture that fails shows an alert', (t) async {
+    final folder = _photoFolder();
+    pickPhoto = (_) async => throw PlatformException(code: 'no camera');
+    await _start(t, empty: true, photos: folder);
+    await _pin(t, _right);
+    await t.tap(find.text('Income'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Camera'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Camera'));
+    await t.pumpAndSettle();
+    expect(find.text('Could not add the picture'), findsOneWidget);
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(pickingPhoto, isFalse);
+  });
 
   testWidgets('wrong PIN stays locked, right PIN opens', (t) async {
     await _start(t, loans: true, toPay: true);
@@ -424,6 +695,8 @@ void main() {
     await _shot(t, '37-paid-to');
     await t.tap(find.text('All time'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Rent'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Rent'));
     await _shot(t, '38-paid-to-rent');
     expect(find.text('Fuel'), findsNothing);
@@ -590,7 +863,10 @@ void main() {
   });
 
   testWidgets('small phone with large text does not overflow', (t) async {
-    await _start(t);
+    final store = await _start(t);
+    for (final n in sampleNotes) {
+      await store.saveNote(n);
+    }
     t.view.physicalSize = const Size(640, 1136);
     t.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -609,5 +885,11 @@ void main() {
     await _shot(t, '33-small-sources');
     await t.tap(find.text('Table'));
     await _shot(t, '12-small-phone');
+    await t.tap(find.text('Home'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Notes'));
+    await _shot(t, '54-small-notes');
+    await t.tap(find.text('Shopping list'));
+    await _shot(t, '55-small-note');
   });
 }

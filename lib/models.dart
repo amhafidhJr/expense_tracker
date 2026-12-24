@@ -55,6 +55,7 @@ class Entry {
     this.note = '',
     this.ref,
     this.source,
+    this.photos = const [],
   });
 
   final String id;
@@ -71,6 +72,9 @@ class Entry {
   /// Pesa ilitoka wapi, k.m. "TRA". null = haijachaguliwa.
   final String? source;
 
+  /// Majina ya mafaili ya risiti.
+  final List<String> photos;
+
   // Makato yanahesabiwa kwenye matumizi tu
   int get total => income ? amount : amount + fee;
 
@@ -82,6 +86,7 @@ class Entry {
     DateTime? date,
     String? note,
     String? Function()? source,
+    List<String>? photos,
   }) => Entry(
     id: id,
     income: income,
@@ -94,6 +99,7 @@ class Entry {
     note: note ?? this.note,
     ref: ref,
     source: source == null ? this.source : source(),
+    photos: photos ?? this.photos,
   );
 
   Map<String, dynamic> toJson() => {
@@ -108,6 +114,7 @@ class Entry {
     'note': note,
     if (ref != null) 'ref': ref,
     if (source != null) 'source': source,
+    if (photos.isNotEmpty) 'photos': photos,
   };
 
   factory Entry.fromJson(Map<String, dynamic> j) => Entry(
@@ -122,8 +129,12 @@ class Entry {
     note: j['note'] as String? ?? '',
     ref: j['ref'] as String?,
     source: j['source'] as String?,
+    photos: _photos(j),
   );
 }
+
+List<String> _photos(Map<String, dynamic> j) =>
+    (j['photos'] as List? ?? const []).cast<String>().toList();
 
 const payMethods = ['Cash', 'Mobile money', 'Bank'];
 
@@ -134,6 +145,7 @@ class LoanPayment {
     required this.date,
     this.method = 'Cash',
     this.ref,
+    this.photos = const [],
   });
 
   final String id;
@@ -141,6 +153,7 @@ class LoanPayment {
   final DateTime date;
   final String method;
   final String? ref;
+  final List<String> photos;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -148,6 +161,7 @@ class LoanPayment {
     'date': date.toIso8601String(),
     'method': method,
     if (ref != null) 'ref': ref,
+    if (photos.isNotEmpty) 'photos': photos,
   };
 
   factory LoanPayment.fromJson(Map<String, dynamic> j) => LoanPayment(
@@ -156,6 +170,7 @@ class LoanPayment {
     date: DateTime.parse(j['date'] as String),
     method: j['method'] as String? ?? 'Cash',
     ref: j['ref'] as String?,
+    photos: _photos(j),
   );
 }
 
@@ -172,6 +187,7 @@ class Loan {
     this.note = '',
     this.ref,
     this.source,
+    this.photos = const [],
     this.payments = const [],
   });
 
@@ -185,6 +201,7 @@ class Loan {
   final String note;
   final String? ref;
   final String? source;
+  final List<String> photos;
   final List<LoanPayment> payments;
 
   int get paid => payments.fold(0, (sum, p) => sum + p.amount);
@@ -214,6 +231,7 @@ class Loan {
     note: note,
     ref: ref,
     source: source,
+    photos: photos,
     payments: payments,
   );
 
@@ -228,6 +246,7 @@ class Loan {
     'note': note,
     if (ref != null) 'ref': ref,
     if (source != null) 'source': source,
+    if (photos.isNotEmpty) 'photos': photos,
     'payments': [for (final p in payments) p.toJson()],
   };
 
@@ -242,6 +261,7 @@ class Loan {
     note: j['note'] as String? ?? '',
     ref: j['ref'] as String?,
     source: j['source'] as String?,
+    photos: _photos(j),
     payments: [
       for (final p in j['payments'] as List? ?? const [])
         LoanPayment.fromJson(p as Map<String, dynamic>),
@@ -314,5 +334,101 @@ class ToPay {
     due: j['due'] == null ? null : DateTime.parse(j['due'] as String),
     note: j['note'] as String? ?? '',
     monthlyDay: j['monthlyDay'] as int?,
+  );
+}
+
+const noteGroups = ['Plans', 'Shopping', 'Work'];
+
+/// Mstari mmoja wa note, kwa ajili ya kadi na kutuma.
+class NoteLine {
+  const NoteLine(this.text, {this.done, this.bullet = false});
+  final String text;
+
+  /// null = si kitu cha kutiki.
+  final bool? done;
+  final bool bullet;
+}
+
+class Note {
+  const Note({
+    required this.id,
+    required this.changed,
+    this.title = '',
+    this.group = '',
+    this.pinned = false,
+    this.content = const [],
+  });
+
+  final String id;
+  final DateTime changed;
+  final String title;
+  final String group;
+  final bool pinned;
+
+  /// Maandishi na mitindo yake (Quill Delta).
+  final List<dynamic> content;
+
+  List<NoteLine> get lines {
+    final found = <NoteLine>[];
+    final text = StringBuffer();
+    for (final op in content.cast<Map<String, dynamic>>()) {
+      final part = op['insert'];
+      if (part is! String) continue;
+      final list = (op['attributes'] as Map?)?['list'];
+      final pieces = part.split('\n');
+      for (final (i, piece) in pieces.indexed) {
+        text.write(piece);
+        if (i == pieces.length - 1) continue;
+        // Mtindo wa mstari unakaa kwenye \n yake
+        found.add(
+          NoteLine(
+            text.toString().trim(),
+            done: switch (list) {
+              'checked' => true,
+              'unchecked' => false,
+              _ => null,
+            },
+            bullet: list == 'bullet' || list == 'ordered',
+          ),
+        );
+        text.clear();
+      }
+    }
+    if (text.isNotEmpty) found.add(NoteLine(text.toString().trim()));
+    return found.where((l) => l.text.isNotEmpty).toList();
+  }
+
+  bool matches(String words) {
+    final find = words.trim().toLowerCase();
+    return title.toLowerCase().contains(find) ||
+        lines.any((l) => l.text.toLowerCase().contains(find));
+  }
+
+  String get plainText => [
+    if (title.isNotEmpty) title,
+    for (final l in lines)
+      switch (l.done) {
+        true => '☑ ${l.text}',
+        false => '☐ ${l.text}',
+        null => l.bullet ? '• ${l.text}' : l.text,
+      },
+  ].join('\n');
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'changed': changed.toIso8601String(),
+    'title': title,
+    if (group.isNotEmpty) 'group': group,
+    if (pinned) 'pinned': true,
+    'content': content,
+  };
+
+  factory Note.fromJson(Map<String, dynamic> j) => Note(
+    id: j['id'] as String,
+    changed: DateTime.parse(j['changed'] as String),
+    title: j['title'] as String? ?? '',
+    group: j['group'] as String? ?? '',
+    pinned: j['pinned'] as bool? ?? false,
+    content: j['content'] as List? ?? const [],
   );
 }

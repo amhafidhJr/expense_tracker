@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -87,10 +88,16 @@ class _EntryDetails extends StatelessWidget {
               NoteBox(e.note),
               const SizedBox(height: 10),
             ],
+            if (e.photos.isNotEmpty) ...[
+              PhotoStrip(e.photos),
+              const SizedBox(height: 6),
+            ],
             _line(e.income ? 'Type' : 'Category', category.name),
             _line(
               'Date',
-              e.method == 'SMS' || e.ref != null ? '$day, ${clockTime(e.date)}' : day,
+              e.method == 'SMS' || e.ref != null
+                  ? '$day, ${clockTime(e.date)}'
+                  : day,
             ),
             _line('Method', e.method),
             if (!e.income) _line('Paid from', e.source ?? 'Not chosen'),

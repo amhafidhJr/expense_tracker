@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -28,6 +29,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
   late String? _source = widget.loan == null
       ? null
       : (widget.loan?.source ?? '');
+  late List<String> _photos = widget.loan?.photos ?? const [];
   bool _tried = false;
   bool _saving = false;
 
@@ -72,6 +74,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
       note: _note.text.trim(),
       ref: old?.ref,
       source: _given ? sourceToSave(_source) : null,
+      photos: _photos,
       payments: old?.payments ?? const [],
     );
     final ok = await trySave(context, store.saveLoan(loan));
@@ -178,6 +181,11 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                PhotoField(
+                  photos: _photos,
+                  onChanged: (p) => setState(() => _photos = p),
                 ),
                 const SizedBox(height: 14),
                 LabeledField(

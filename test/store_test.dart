@@ -239,10 +239,11 @@ void main() {
     expect(store.payees(month: dec).first.name, 'House rent');
     expect(store.payee('fuel', month: dec).total, 12000000);
     expect(store.payee('Fuel').total, 21000000);
-    expect(
-      store.payees(month: dec, categoryId: 'bills').map((p) => p.name),
-      ['Electricity', 'Water bill', 'Airtime and data'],
-    );
+    expect(store.payees(month: dec, categoryId: 'bills').map((p) => p.name), [
+      'Electricity',
+      'Water bill',
+      'Airtime and data',
+    ]);
     final months = store.compare(dec);
     expect(months.map((m) => m.month.month), [12, 11, 10]);
     expect(months[1].received, 120000000);
@@ -256,9 +257,9 @@ void main() {
     final out = File('test/screens/payee.pdf');
     await out.parent.create(recursive: true);
     await out.writeAsBytes(bytes);
-    await File('test/screens/report-months.pdf').writeAsBytes(
-      await buildReportPdf(store, store.report(dec)),
-    );
+    await File(
+      'test/screens/report-months.pdf',
+    ).writeAsBytes(await buildReportPdf(store, store.report(dec)));
   });
 
   test('data saved by the first version still opens', () async {
@@ -308,6 +309,122 @@ void main() {
     expect(() => Store.readJson('[]'), throwsFormatException);
     expect(a.restore('junk'), throwsFormatException);
     expect(a.entries.length, sampleEntries.length);
+  });
+
+  test('notes survive a restart and a backup', () async {
+    final a = Store(dir: dir);
+    for (final n in sampleNotes) {
+      await a.saveNote(n);
+    }
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.notes.map((n) => n.id), ['n1', 'n3', 'n2', 'n4', 'n5']);
+    expect(b.notes.first.content, sampleNotes.first.content);
+    expect(
+      b.notes[1].plainText,
+      'Shopping list\n☑ Rice, 10 kg\n☐ Cooking oil\n☐ Sugar\n☐ Soap',
+    );
+    expect(b.notes.where((n) => n.matches('ZANZIBAR')), hasLength(1));
+    final text = b.exportJson();
+    await b.deleteAll(backups: false);
+    expect(b.notes, isEmpty);
+    await b.restore(text);
+    expect(b.notes, hasLength(5));
+    expect(
+      Store.readJson('{"app":"my_expenses","categories":[],"entries":[]}').notes,
+      isEmpty,
+    );
+  });
+
+  test('receipts go into the backup and come back', () async {
+    final a = Store(dir: dir);
+    final before = await File('test/receipt.jpg').readAsBytes();
+    final one = a.addPhoto('test/receipt.jpg');
+    final two = a.addPhoto('test/receipt.jpg');
+    final three = a.addPhoto('test/receipt.jpg');
+    final left = a.addPhoto('test/receipt.jpg');
+    await a.save(sampleEntries[1].copyWith(photos: [one]));
+    await a.saveLoan(
+      Loan(
+        id: 'l',
+        given: true,
+        person: 'Asha',
+        amount: 500,
+        date: DateTime(2026, 12, 1),
+        photos: [two],
+        payments: [
+          LoanPayment(
+            id: 'p',
+            amount: 100,
+            date: DateTime(2026, 12, 2),
+            photos: [three],
+          ),
+        ],
+      ),
+    );
+    final file = (await a.createBackup())!;
+    expect(file.path, endsWith('.zip'));
+    // Nakala nje ya app, kama mtumiaji angefanya
+    final copy = await file.copy('${dir.path}/copy.zip');
+    await a.deleteAll(backups: true);
+    expect(await a.photo(one).exists(), isFalse);
+
+    await a.restoreFile(copy);
+    final b = Store(dir: dir);
+    await b.load();
+    expect(b.entries.single.photos, [one]);
+    expect(b.loans.single.payments.single.photos, [three]);
+    for (final name in [one, two, three]) {
+      expect(await b.photo(name).readAsBytes(), before);
+    }
+    expect(await b.photo(left).exists(), isFalse);
+  });
+
+  test('pictures nobody uses are removed at the next start', () async {
+    final a = Store(dir: dir);
+    final keep = a.addPhoto('test/receipt.jpg');
+    final drop = a.addPhoto('test/receipt.jpg');
+    await a.save(sampleEntries[1].copyWith(photos: [keep]));
+    final b = Store(dir: dir);
+    await b.load();
+    expect(await b.photo(keep).exists(), isTrue);
+    expect(await b.photo(drop).exists(), isFalse);
+  });
+
+  test('only three backups with pictures stay, oldest can be restored', () async {
+    var day = 0;
+    final a = Store(dir: dir, clock: () => DateTime(2026, 12, ++day));
+    final name = a.addPhoto('test/receipt.jpg');
+    await a.save(sampleEntries[1].copyWith(photos: [name]));
+    for (var i = 0; i < 5; i++) {
+      await a.createBackup();
+    }
+    expect(a.backups, hasLength(3));
+    // Ya zamani zaidi inaondolewa wakati wa kurejesha, lakini data inafika
+    await a.save(sampleEntries[2]);
+    await a.restoreFile(a.backups.last.file);
+    expect(a.entries, hasLength(1));
+    expect(await a.photo(name).exists(), isTrue);
+  });
+
+  test('old my-expenses backup file still works', () async {
+    final file = File('${dir.path}/backups/my-expenses-2026-12-23-150000.json');
+    await file.create(recursive: true);
+    await file.writeAsString(
+      '{"app":"my_expenses","version":1,"categories":[],"entries":['
+      '{"id":"a","income":false,"amount":500,"name":"Fuel",'
+      '"category":"other","date":"2026-12-01T10:00:00.000"}]}',
+    );
+    final a = Store(dir: dir);
+    await a.load();
+    expect(a.backups, hasLength(1));
+    await a.restoreFile(a.backups.single.file);
+    expect(a.entries.single.name, 'Fuel');
+    expect(a.entries.single.photos, isEmpty);
+    final other = File('${dir.path}/other.zip');
+    await other.writeAsBytes([0x50, 0x4B, 1, 2, 3]);
+    await expectLater(a.restoreFile(other), throwsA(anything));
+    expect(a.entries, hasLength(1));
   });
 
   test('deleting a category keeps its records', () async {

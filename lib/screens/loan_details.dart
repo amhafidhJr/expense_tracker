@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -103,6 +104,10 @@ class LoanDetailsScreen extends StatelessWidget {
                 if (loan.note.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   NoteBox(loan.note),
+                ],
+                if (loan.photos.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  PhotoStrip(loan.photos),
                 ],
                 if (loan.payments.isNotEmpty) ...[
                   const SectionTitle('Payments'),
@@ -291,6 +296,12 @@ class LoanDetailsScreen extends StatelessWidget {
             fontFeatures: figures,
           ),
         ),
+        if (p.photos.isNotEmpty)
+          IconButton(
+            tooltip: 'Open receipt',
+            onPressed: () => openPhotos(context, p.photos),
+            icon: const Icon(Icons.receipt_outlined, size: 18),
+          ),
         IconButton(
           tooltip: 'Delete payment',
           onPressed: () => _deletePayment(context, loan, p),
@@ -334,6 +345,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   late final _amount = TextEditingController(text: money(widget.loan.left));
   late DateTime _date = StoreScope.read(context).now;
   String _method = payMethods.first;
+  List<String> _photos = const [];
   String? _error;
 
   @override
@@ -359,6 +371,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         amount: cents,
         date: _date,
         method: _method,
+        photos: _photos,
       ),
     );
   }
@@ -423,6 +436,11 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               value: _date,
               last: StoreScope.of(context).now,
               onPick: (d) => setState(() => _date = d),
+            ),
+            const SizedBox(height: 14),
+            PhotoField(
+              photos: _photos,
+              onChanged: (p) => setState(() => _photos = p),
             ),
             const SizedBox(height: 18),
             Row(

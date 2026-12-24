@@ -1,7 +1,7 @@
 name: my_expenses
-description: Personal expense tracker.
+description: My Finance. Personal expenses, loans and notes.
 publish_to: none
-version: 1.5.0+1
+version: 1.6.0+1
 
 environment:
   sdk: ^3.8.0
@@ -9,7 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  archive: ^4.0.9
   file_picker: ^10.3.0
+  flutter_quill: ^11.5.0
+  image_picker: ^1.2.0
   path_provider: ^2.1.5
   pdf: ^3.11.3
   printing: ^5.14.2

@@ -6,6 +6,7 @@ import 'entry_form.dart';
 import 'home.dart';
 import 'loan_form.dart';
 import 'loans.dart';
+import 'note_edit.dart';
 import 'paste_sms.dart';
 import 'records.dart';
 import 'reports.dart';
@@ -30,6 +31,8 @@ class _ShellState extends State<Shell> {
     final page = await showModalBottomSheet<Widget>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -44,6 +47,7 @@ class _ShellState extends State<Shell> {
               (Icons.south_west, 'New income', EntryFormScreen(income: true)),
               (Icons.swap_horiz, 'New loan', LoanFormScreen()),
               (Icons.checklist, 'Something to pay', ToPayFormScreen()),
+              (Icons.description_outlined, 'New note', NoteEditScreen()),
             ])
               ListTile(
                 leading: RoundIcon(icon),

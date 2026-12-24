@@ -418,7 +418,9 @@ class _Months extends StatelessWidget {
 
   Widget _bar(double value, int cents, Color color) => Row(
     children: [
-      Expanded(child: GrowBar(value: value, color: color, height: 12)),
+      Expanded(
+        child: GrowBar(value: value, color: color, height: 12),
+      ),
       const SizedBox(width: 8),
       ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 72),

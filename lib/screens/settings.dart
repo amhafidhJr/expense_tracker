@@ -7,7 +7,7 @@ import 'backup.dart';
 import 'categories.dart';
 import 'change_pin.dart';
 
-const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.1');
+const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.6');
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -50,6 +50,7 @@ class SettingsScreen extends StatelessWidget {
         records: store.entries.length,
         loans: store.loans.length,
         toPay: store.toPay.length,
+        notes: store.notes.length,
         backups: store.backups.length,
       ),
     );
@@ -66,6 +67,7 @@ class SettingsScreen extends StatelessWidget {
         store.entries.isEmpty &&
         store.loans.isEmpty &&
         store.toPay.isEmpty &&
+        store.notes.isEmpty &&
         store.backups.isEmpty;
     return Scaffold(
       body: Column(
@@ -199,11 +201,13 @@ class _DeleteAllDialog extends StatefulWidget {
     required this.records,
     required this.loans,
     required this.toPay,
+    required this.notes,
     required this.backups,
   });
   final int records;
   final int loans;
   final int toPay;
+  final int notes;
   final int backups;
 
   @override
@@ -219,7 +223,8 @@ class _DeleteAllDialogState extends State<_DeleteAllDialog> {
     title: 'Delete all data?',
     text:
         'Records: ${widget.records}, loans: ${widget.loans}, '
-        'to pay: ${widget.toPay}. Your own categories will be removed too. '
+        'to pay: ${widget.toPay}, notes: ${widget.notes}. '
+        'Receipts and your own categories will be removed too. '
         'Your PIN stays the same. This cannot be undone.',
     extra: widget.backups == 0
         ? null

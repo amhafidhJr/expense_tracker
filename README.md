@@ -1,14 +1,14 @@
-# My Expenses
+# My Finance
 
-A personal expense tracker for Android, built with Flutter. Records stay on the phone.
+A personal finance app for Android, built with Flutter: expenses, income, loans, bills to pay, receipts and notes. Records stay on the phone.
 
-![My Expenses: front page, to pay list, loans and records](docs/screens.png)
+![My Finance: front page, notes, a record with its receipt and loans](docs/screens.png)
 
 The pictures show sample data.
 
 ## Get the APK
 
-Every push to `main` builds a new APK. Open **Releases** on this repository and download `my-expenses.apk`. New versions install over the old one and keep your records.
+Every push to `main` builds a new APK. Open **Releases** on this repository and download `my-finance.apk`. New versions install over the old one and keep your records.
 
 ## PIN
 
