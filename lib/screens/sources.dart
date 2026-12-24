@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../format.dart';
 import '../models.dart';
+import '../period.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -10,9 +11,9 @@ import 'loan_details.dart';
 
 /// Kadi moja ya "Money from" kwenye Reports.
 class SourceCard extends StatelessWidget {
-  const SourceCard(this.source, {super.key, required this.month});
+  const SourceCard(this.source, {super.key, required this.period});
   final SourceReport source;
-  final DateTime month;
+  final Period period;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +21,7 @@ class SourceCard extends StatelessWidget {
     final times = s.count == 1 ? 'once' : '${s.count} times';
     return AppCard(
       child: InkWell(
-        onTap: () => openPage(context, SourceScreen(s.name, month: month)),
+        onTap: () => openPage(context, SourceScreen(s.name, period: period)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -91,18 +92,18 @@ class SourceCard extends StatelessWidget {
   );
 }
 
-/// Kila kitu pesa hii ilitumika kwa mwezi huu.
+/// Kila kitu pesa hii ilitumika kwa muda huu.
 class SourceScreen extends StatelessWidget {
-  const SourceScreen(this.name, {super.key, required this.month});
+  const SourceScreen(this.name, {super.key, required this.period});
 
   /// null = matumizi ambayo hayajachaguliwa chanzo.
   final String? name;
-  final DateTime month;
+  final Period period;
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final s = store.sourceReport(name, month);
+    final s = store.sourceReport(name, period);
     final items = <(DateTime, Object)>[
       for (final e in s.entries) (e.date, e),
       for (final l in s.loans) (l.date, l),
@@ -121,7 +122,11 @@ class SourceScreen extends StatelessWidget {
                   _entries(context, s.incomes),
                 ],
                 const SectionTitle('Used for'),
-                if (items.isEmpty) const EmptyNote('Not used this month'),
+                if (items.isEmpty) EmptyNote(
+                    period.isMonth
+                        ? 'Not used this month'
+                        : 'Not used on these dates',
+                  ),
                 if (items.isNotEmpty)
                   AppCard(
                     child: Column(
@@ -173,7 +178,7 @@ class SourceScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          monthName(month),
+          period.fullLabel,
           style: const TextStyle(fontSize: 13, color: Color(0xFFF5EBCB)),
         ),
         const SizedBox(height: 8),

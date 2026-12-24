@@ -2,7 +2,7 @@
 
 A personal finance app for Android, built with Flutter: expenses, income, loans, bills to pay, receipts and notes. Records stay on the phone.
 
-![My Finance: front page, notes, a record with its receipt and loans](docs/screens.png)
+![My Finance: front page, notes, an expense with its receipt and loans](docs/screens.png)
 
 The pictures show sample data.
 

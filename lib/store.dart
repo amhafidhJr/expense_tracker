@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'format.dart';
 import 'models.dart';
+import 'period.dart';
 
 class BackupFile {
   const BackupFile(this.file, this.saved);
@@ -32,15 +33,14 @@ class SavedData {
   final List<Note> notes;
 }
 
-class MonthReport {
-  MonthReport(this.month, this.entries, List<Category> categories) {
+class PeriodReport {
+  PeriodReport(this.period, this.entries, List<Category> categories) {
     for (final e in entries) {
       if (e.income) {
         received += e.total;
         continue;
       }
       spent += e.total;
-      weeks[((e.date.day - 1) ~/ 7).clamp(0, 3)] += e.total;
       _sums[e.categoryId] = (_sums[e.categoryId] ?? 0) + e.total;
       _counts[e.categoryId] = (_counts[e.categoryId] ?? 0) + 1;
     }
@@ -50,9 +50,8 @@ class MonthReport {
     ]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
-  final DateTime month;
+  final Period period;
   final List<Entry> entries;
-  final List<int> weeks = [0, 0, 0, 0];
   final Map<String, int> _sums = {};
   final Map<String, int> _counts = {};
   int received = 0;
@@ -61,9 +60,37 @@ class MonthReport {
 
   int get spentCount => entries.where((e) => !e.income).length;
   int share(int amount) => spent == 0 ? 0 : (amount * 100 / spent).round();
+
+  bool get byDay => period.days <= 14;
+
+  /// Matumizi kwa siku au wiki. Tupu kama muda ni mrefu, miezi inatosha.
+  List<(String, int)> get steps {
+    final days = period.days;
+    if (days > 45) return const [];
+    final from = period.from;
+    DateTime day(int i) => DateTime(from.year, from.month, from.day + i);
+    final size = byDay ? 1 : 7;
+    final found = <Period>[
+      for (var i = 0; i < days; i += size)
+        Period(day(i), day(i + size > days ? days - 1 : i + size - 1)),
+    ];
+    // Siku 29 hadi 31 ziwe kwenye wiki ya nne
+    if (period.isMonth && found.length > 4) {
+      found.replaceRange(3, 5, [Period(found[3].from, period.to)]);
+    }
+    return [
+      for (final p in found)
+        (
+          byDay ? '${p.from.day}' : '${p.from.day}–${p.to.day}',
+          entries
+              .where((e) => !e.income && p.contains(e.date))
+              .fold(0, (sum, e) => sum + e.total),
+        ),
+    ];
+  }
 }
 
-/// Pesa ya chanzo kimoja kwa mwezi mmoja.
+/// Pesa ya chanzo kimoja kwa muda uliochaguliwa.
 class SourceReport {
   SourceReport(this.name, this.incomes, this.entries, this.loans);
 
@@ -184,23 +211,21 @@ class Store extends ChangeNotifier {
     );
   }
 
-  MonthReport report(DateTime month) => MonthReport(
-    month,
-    _entries
-        .where((e) => e.date.year == month.year && e.date.month == month.month)
-        .toList(),
+  PeriodReport report(Period period) => PeriodReport(
+    period,
+    _entries.where((e) => period.contains(e.date)).toList(),
     categories(income: false),
   );
 
   String payeeOf(Entry e) =>
       e.name.isEmpty ? category(e.categoryId, income: false).name : e.name;
 
-  /// [month] null = muda wote.
-  List<PayeeReport> payees({DateTime? month, String? categoryId}) {
+  /// [period] null = muda wote.
+  List<PayeeReport> payees({Period? period, String? categoryId}) {
     final found = <String, PayeeReport>{};
     for (final e in _entries) {
       if (e.income) continue;
-      if (month != null && monthOf(e.date) != month) continue;
+      if (period != null && !period.contains(e.date)) continue;
       if (categoryId != null && e.categoryId != categoryId) continue;
       final name = payeeOf(e);
       found
@@ -211,20 +236,27 @@ class Store extends ChangeNotifier {
     return found.values.toList()..sort((a, b) => b.total.compareTo(a.total));
   }
 
-  PayeeReport payee(String name, {DateTime? month, String? categoryId}) =>
-      payees(month: month, categoryId: categoryId).firstWhere(
+  PayeeReport payee(String name, {Period? period, String? categoryId}) =>
+      payees(period: period, categoryId: categoryId).firstWhere(
         (p) => p.name.toLowerCase() == name.toLowerCase(),
         orElse: () => PayeeReport(name, []),
       );
 
-  /// Miezi sita mpaka [month], bila miezi ya kabla ya kuanza kutumia app.
-  List<MonthReport> compare(DateTime month) {
+  /// Mwezi mmoja: miezi sita mpaka huo. Tarehe nyingine: miezi yake tu.
+  /// Miezi ya kabla ya kuanza kutumia app haionekani.
+  List<PeriodReport> compare(Period period) {
     if (_entries.isEmpty) return const [];
     final first = monthOf(_entries.last.date);
+    final from = period.from;
+    final months = period.isMonth
+        ? [
+            for (var i = 0; i < 6; i++)
+              Period.month(DateTime(from.year, from.month - i)),
+          ]
+        : period.months;
     return [
-      for (var i = 0; i < 6; i++)
-        if (!DateTime(month.year, month.month - i).isBefore(first))
-          report(DateTime(month.year, month.month - i)),
+      for (final m in months)
+        if (!m.to.isBefore(first)) report(m),
     ];
   }
 
@@ -396,9 +428,8 @@ class Store extends ChangeNotifier {
     return found.values.toList();
   }
 
-  SourceReport sourceReport(String? name, DateTime month) {
-    bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
-    final entries = _entries.where((e) => inMonth(e.date)).toList();
+  SourceReport sourceReport(String? name, Period period) {
+    final entries = _entries.where((e) => period.contains(e.date)).toList();
     return SourceReport(
       name,
       name == null
@@ -409,14 +440,17 @@ class Store extends ChangeNotifier {
           ? const []
           : _loans
                 .where(
-                  (l) => l.given && inMonth(l.date) && _same(l.source, name),
+                  (l) =>
+                      l.given &&
+                      period.contains(l.date) &&
+                      _same(l.source, name),
                 )
                 .toList(),
     );
   }
 
-  /// Vyanzo vyote vilivyopokea au kutumika mwezi huu.
-  List<SourceReport> sourceReports(DateTime month) {
+  /// Vyanzo vyote vilivyopokea au kutumika kwa muda huu.
+  List<SourceReport> sourceReports(Period period) {
     final names = <String, String>{
       for (final (name, _) in sources) name.toLowerCase(): name,
     };
@@ -428,7 +462,7 @@ class Store extends ChangeNotifier {
       if (used != null) names.putIfAbsent(used.toLowerCase(), () => used);
     }
     return [
-        for (final name in names.values) sourceReport(name, month),
+        for (final name in names.values) sourceReport(name, period),
       ].where((s) => s.count > 0 || s.incomes.isNotEmpty).toList()
       ..sort((a, b) => b.received.compareTo(a.received));
   }

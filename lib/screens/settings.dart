@@ -7,7 +7,7 @@ import 'backup.dart';
 import 'categories.dart';
 import 'change_pin.dart';
 
-const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.6');
+const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.7');
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});

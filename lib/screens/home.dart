@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../format.dart';
+import '../period.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -24,7 +25,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final report = store.report(monthOf(store.now));
+    final report = store.report(Period.month(store.now));
     final recent = store.entries.take(6).toList();
     return Column(
       children: [
@@ -35,7 +36,7 @@ class HomeScreen extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: TopBar(
-              monthName(report.month),
+              report.period.fullLabel,
               actions: [
                 IconButton(
                   tooltip: 'Notes',
@@ -125,7 +126,10 @@ class HomeScreen extends StatelessWidget {
                   ),
                 )
               else
-                ToPayCard(store.toPay.take(2).toList()),
+                ToPayCard(
+                  store.toPay.take(2).toList(),
+                  totalOf: store.toPay,
+                ),
               const SizedBox(height: 4),
               SectionTitle(
                 'Recent',
@@ -169,7 +173,7 @@ class HomeScreen extends StatelessWidget {
 
 class _MonthCard extends StatelessWidget {
   const _MonthCard(this.report);
-  final MonthReport report;
+  final PeriodReport report;
 
   @override
   Widget build(BuildContext context) {

@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'format.dart';
+import 'period.dart';
 import 'store.dart';
 
 const _light = PdfColor.fromInt(0xFFFFF3B0);
@@ -38,17 +39,16 @@ Future<pw.Document> _document(String title) async {
   );
 }
 
-Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
+Future<Uint8List> buildReportPdf(Store store, PeriodReport r) async {
   final doc = await _document('Expense report');
   final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
   final now = store.now;
-  final sources = store.sourceReports(r.month);
-  final months = store.compare(r.month);
-  final current = r.month == monthOf(now);
-  final end = current ? now.day : lastDay(r.month);
-  final period = end == 1
-      ? '1 ${monthName(r.month)}'
-      : '1–$end ${monthName(r.month)}';
+  final sources = store.sourceReports(r.period);
+  final months = store.compare(r.period);
+  // Mwezi huu haujaisha, unaishia leo
+  final period = r.period == Period.month(now)
+      ? Period(r.period.from, now).fullLabel
+      : r.period.fullLabel;
 
   pw.Widget heading(String text) => pw.Padding(
     padding: const pw.EdgeInsets.only(top: 18, bottom: 8),
@@ -77,7 +77,7 @@ Future<Uint8List> buildReportPdf(Store store, MonthReport r) async {
             const ['Month', 'Received', 'Spent'],
             [
               for (final m in months)
-                [monthName(m.month), money(m.received), money(m.spent)],
+                [m.period.fullLabel, money(m.received), money(m.spent)],
             ],
             bold,
           ),
@@ -191,7 +191,7 @@ pw.Widget _bar(
   );
 }
 
-pw.Widget _records(Store store, MonthReport r, pw.TextStyle bold) {
+pw.Widget _records(Store store, PeriodReport r, pw.TextStyle bold) {
   pw.TableRow row(List<String> cells, {bool head = false, bool foot = false}) =>
       pw.TableRow(
         repeat: head,
@@ -233,7 +233,9 @@ pw.Widget _records(Store store, MonthReport r, pw.TextStyle bold) {
       ], head: true),
       for (final e in r.entries.reversed)
         row([
-          shortDay(e.date),
+          r.period.from.year == r.period.to.year
+              ? shortDay(e.date)
+              : fullDay(e.date),
           e.name.isEmpty ? e.note : e.name,
           store.category(e.categoryId, income: e.income).name,
           e.method,

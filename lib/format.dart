@@ -12,6 +12,16 @@ String money(int cents) {
   return cents < 0 ? '−$text' : text;
 }
 
+/// Fupi kwa chati, k.m. "12k" au "1.5M".
+String shortMoney(int cents) {
+  String cut(double v) =>
+      v.toStringAsFixed(v < 10 ? 1 : 0).replaceFirst(RegExp(r'\.0$'), '');
+  final v = cents / 100;
+  if (v >= 999500) return '${cut(v / 1000000)}M';
+  if (v >= 1000) return '${cut(v / 1000)}k';
+  return cut(v);
+}
+
 String groupDigits(String digits) =>
     digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_expenses/format.dart';
 import 'package:my_expenses/main.dart';
+import 'package:my_expenses/period.dart';
 import 'package:my_expenses/photos.dart';
 import 'package:my_expenses/screens/note_edit.dart';
 import 'package:my_expenses/store.dart';
@@ -494,8 +496,8 @@ void main() {
     await t.tap(find.text('Salary'));
     await t.tap(find.text('Save income'));
     await _done(t, 'Income saved');
-    expect(store.report(DateTime(2026, 12)).received, 120000000);
-    expect(store.report(DateTime(2026, 12)).spent, 3000000);
+    expect(store.report(Period.month(DateTime(2026, 12))).received, 120000000);
+    expect(store.report(Period.month(DateTime(2026, 12))).spent, 3000000);
   });
 
   testWidgets('give a loan by hand, then get paid in parts', (t) async {
@@ -513,7 +515,7 @@ void main() {
     await t.tap(find.text('Save loan'));
     await _done(t, 'Loan saved');
     expect(store.loans.single.given, isTrue);
-    expect(store.report(DateTime(2026, 12)).spent, 0);
+    expect(store.report(Period.month(DateTime(2026, 12))).spent, 0);
 
     await t.tap(find.text('Loans'));
     await t.pumpAndSettle();
@@ -536,7 +538,7 @@ void main() {
     await _done(t, 'Loan fully paid');
     expect(store.loans.single.done, isTrue);
     expect(find.text('Add payment'), findsNothing);
-    expect(store.report(DateTime(2026, 12)).received, 0);
+    expect(store.report(Period.month(DateTime(2026, 12))).received, 0);
   });
 
   testWidgets('loan screens, delete payment and loan', (t) async {
@@ -582,7 +584,7 @@ void main() {
     expect(store.loans.single.amount, 43300000);
     expect(store.loans.single.note, startsWith('For his shop, '));
     // Makato tu ndiyo matumizi
-    expect(store.report(DateTime(2026, 12)).spent, 150000);
+    expect(store.report(Period.month(DateTime(2026, 12))).spent, 150000);
 
     await paste(sms.sentConfirmed);
     expect(find.text('Already saved'), findsOneWidget);
@@ -596,7 +598,7 @@ void main() {
     await t.tap(find.text('Save payment'));
     await _done(t, 'Payment saved');
     expect(store.loans.single.left, 33300000);
-    expect(store.report(DateTime(2026, 12)).received, 0);
+    expect(store.report(Period.month(DateTime(2026, 12))).received, 0);
   });
 
   testWidgets('tick asks, not yet keeps it, paid records it', (t) async {
@@ -671,7 +673,8 @@ void main() {
     await t.tap(find.text('Yes, paid'));
     await _done(t, 'Expense saved');
     final e = store.findByRef('12231726C6')!;
-    expect(e.name, 'Internet bundle');
+    expect(e.name, 'John Peter Mushi');
+    expect(e.note, startsWith('Internet bundle'));
     expect(e.method, 'Mobile money');
     expect(e.total, 8350000);
     expect(e.source, 'TRA');
@@ -714,6 +717,56 @@ void main() {
     expect(find.text('900,000'), findsOneWidget);
   });
 
+  testWidgets('report of chosen dates', (t) async {
+    final store = await _start(t);
+    for (final e in olderEntries) {
+      await store.save(e);
+    }
+    await _pin(t, _right);
+    await t.tap(find.text('Reports'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dec 2026'));
+    await _shot(t, '56-dates');
+    await t.tap(find.text('Choose dates'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('1 Dec 2026'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('10'));
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('23 Dec 2026'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('20'));
+    await t.tap(find.text('OK'));
+    await _shot(t, '57-own-dates');
+    await t.tap(find.text('Show report'));
+    await _shot(t, '58-dates-charts');
+    expect(find.text('10–20 Dec'), findsOneWidget);
+    expect(find.text('Spent by day'), findsOneWidget);
+    final r = store.report(
+      Period(DateTime(2026, 12, 10), DateTime(2026, 12, 20)),
+    );
+    expect(find.text(money(r.spent)), findsWidgets);
+    await t.tap(find.text('Table'));
+    await _shot(t, '59-dates-table');
+    await t.tap(find.text('Money from'));
+    await _shot(t, '60-dates-sources');
+    await t.tap(find.text('Paid to'));
+    await _shot(t, '61-dates-payees');
+    await t.tap(find.text('10–20 Dec').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('This year'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Charts'));
+    await _shot(t, '62-year');
+    expect(find.text('Month by month'), findsOneWidget);
+    await t.tap(find.textContaining('23 Dec').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nov 2026'));
+    await t.pumpAndSettle();
+    expect(find.text('Nov 2026'), findsOneWidget);
+  });
+
   testWidgets('add to the list, then pay it by SMS', (t) async {
     final store = await _start(t, empty: true);
     await _pin(t, _right);
@@ -739,7 +792,9 @@ void main() {
     await _shot(t, '27-sms-to-pay');
     await t.tap(find.text('Save expense'));
     await _done(t, 'Expense saved');
-    expect(store.entries.single.name, 'Shop');
+    expect(store.entries.single.name, isNot('Shop'));
+    expect(store.entries.single.name, isNotEmpty);
+    expect(store.entries.single.note, startsWith('Shop'));
     expect(store.entries.single.ref, '12231726C6');
     expect(store.toPay.single.due, DateTime(2027, 1, 23));
   });
@@ -894,6 +949,15 @@ void main() {
     await _shot(t, '33-small-sources');
     await t.tap(find.text('Table'));
     await _shot(t, '12-small-phone');
+    await t.tap(find.text('Dec 2026'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Choose dates'));
+    await t.tap(find.text('Choose dates'));
+    await _shot(t, '63-small-dates');
+    await t.ensureVisible(find.text('Show report'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Show report'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Home'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Notes'));
